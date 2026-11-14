@@ -43,7 +43,9 @@ def test_quick_apply_prefers_company_form():
 def _cand(**kw) -> Candidate:
     cand = Candidate.of(make_job(**kw))
     cand.job.country = cand.job.country or (
-        Country.TR if "stanbul" in cand.job.location else Country.NL
+        Country.TR
+        if any(x in fold(cand.job.location) for x in ("istanbul", "izmir", "turkiye"))
+        else Country.NL
     )
     return cand
 
@@ -68,13 +70,18 @@ def test_final_score_weights_and_adjustments(settings, profile):
     ("location", "assessment", "reason"),
     [
         ("Amsterdam", {}, None),
-        ("Amsterdam", {"level": "intern"}, None),
-        ("Istanbul", {"level": "intern"}, "level 'intern'"),
-        ("Istanbul", {"posting_language": "tr"}, None),
+        ("Amsterdam", {"level": "junior"}, "level 'junior'"),
+        ("Izmir", {"level": "intern"}, "level 'intern'"),
+        ("Izmir", {"level": "junior", "posting_language": "tr"}, None),
+        ("Istanbul", {"level": "junior"}, "hybrid in Istanbul"),
+        ("Istanbul", {"level": "junior", "work_mode": "onsite"}, "not Izmir or remote"),
+        ("Istanbul", {"level": "junior", "work_mode": "remote"}, None),
+        ("Türkiye", {"level": "junior", "office_city": "İzmir"}, None),
+        ("Türkiye", {"level": "junior", "work_mode": "unknown"}, "not Izmir or remote"),
         ("Amsterdam", {"posting_language": "tr"}, "posting language"),
         ("Amsterdam", {"level": "medior"}, "level 'medior'"),
         ("Amsterdam", {"dutch_required": True}, "requires Dutch"),
-        ("Istanbul", {"years_required": 3}, "3+ years"),
+        ("Izmir", {"level": "junior", "years_required": 3}, "3+ years"),
         (
             "Amsterdam",
             {

@@ -16,7 +16,7 @@ Extract these facts literally from the posting; do not guess:
 - level: intern / junior (includes graduate, entry-level, trainee, new-grad, "yeni mezun") / medior / senior / unknown.
 - years_required: the minimum years of professional experience the posting requires; null if none is stated.
 - visa_sponsorship: offered / not_offered / not_mentioned.
-- work_mode and role_family.
+- work_mode (remote only if the role can be done fully remotely), office_city, and role_family.
 
 Rules:
 - Judge only from the posting text and the candidate's documents. Never assume requirements that are not written.

@@ -30,6 +30,11 @@ def project_root() -> Path:
 # Settings
 
 
+class LinkedInSearch(BaseModel):
+    location: str
+    remote_only: bool = False  # LinkedIn's "Remote" workplace filter (f_WT=2)
+
+
 class CountryRules(BaseModel):
     languages: list[str]  # posting languages to keep (ISO 639-1)
     levels: list[str]  # allowed levels after Claude's assessment
@@ -37,10 +42,15 @@ class CountryRules(BaseModel):
     dutch_required_ok: bool = False
     letter_language: str = "en"  # "en" or "auto" (= posting language)
     exclude_title_patterns: list[str] = Field(default_factory=list)
+    title_must_match: list[str] = Field(default_factory=list)  # empty = no requirement
+    title_must_match_reason: str = "title lacks a required word"
+    # Empty = any city. Otherwise on-site/hybrid jobs only in these cities; elsewhere remote only.
+    onsite_cities: list[str] = Field(default_factory=list)
     cities: list[str] = Field(default_factory=list)
     country_aliases: list[str] = Field(default_factory=list)
     level_terms: list[str] = Field(default_factory=list)
     linkedin_location: str
+    linkedin_searches: list[LinkedInSearch] = Field(default_factory=list)  # default: location only
     linkedin_experience_levels: list[int] = Field(default_factory=lambda: [2])
     indeed_country: str
     indeed_location: str = ""

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from .config import Profile, Settings
-from .filters import Candidate
+from .filters import Candidate, in_onsite_city
 from .llm.schemas import JobAssessment
 from .models import Country
 
@@ -62,4 +62,9 @@ def gate(a: JobAssessment, cand: Candidate, settings: Settings) -> str | None:
         cand.notes.append("level unclear")
     elif a.level not in rules.levels:
         return f"level '{a.level}' not wanted in {country.value}"
+    remote = a.work_mode == "remote" or (a.work_mode == "unknown" and cand.job.remote)
+    if rules.onsite_cities and not remote:
+        if not in_onsite_city(rules, cand.job.location, a.office_city):
+            where = a.office_city or cand.job.location or "city unclear"
+            return f"{a.work_mode} in {where}, not {rules.onsite_cities[0]} or remote"
     return None

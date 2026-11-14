@@ -17,7 +17,7 @@ from job_radar.llm.writer import LetterResult, LetterWriter
 from job_radar.models import ApplyLink, LinkKind
 from job_radar.sources.base import Source
 
-from .conftest import DUTCH_DESC, TURKISH_DESC, make_assessment, make_job
+from .conftest import DUTCH_DESC, TURKISH_DESC, TURKISH_DESC_ISTANBUL, make_assessment, make_job
 
 
 class FakeSource(Source):
@@ -37,18 +37,18 @@ class FakeSource(Source):
 def sample_jobs():
     li_url = "https://www.linkedin.com/jobs/view/900000001/"
     return [
-        make_job(source_id="a:1", title="Junior Machine Learning Engineer", company="Acme"),  # top
+        make_job(source_id="a:1", title="Machine Learning Intern", company="Acme"),  # top
         make_job(
             source="linkedin",
             source_id="900000001",
-            title="Junior Machine Learning Engineer",
+            title="Machine Learning Intern",
             company="Acme B.V.",
             url=li_url,
             apply_links=[ApplyLink(url=li_url, kind=LinkKind.LINKEDIN)],
         ),  # dup
         make_job(
             source_id="a:2",
-            title="Junior Data Scientist",
+            title="Data Science Intern",
             company="Beta",
             location="Utrecht",
             description=DUTCH_DESC,
@@ -66,22 +66,35 @@ def sample_jobs():
             source_id="a:5",
             title="Yazılım Mühendisi",
             company="Epsilon",
-            location="İstanbul, Türkiye",
+            location="İzmir, Türkiye",
             description=TURKISH_DESC,
         ),  # digest
         make_job(
-            source_id="a:6", title="Junior Data Analyst", company="Zeta", location="Rotterdam"
+            source_id="a:6", title="Data Analyst Intern", company="Zeta", location="Rotterdam"
         ),  # gated
+        make_job(
+            source_id="a:7", title="Junior Data Analyst", company="Eta"
+        ),  # NL junior, not an internship -> dropped
+        make_job(
+            source_id="a:8",
+            title="Junior Software Engineer",
+            company="Theta",
+            location="İstanbul, Türkiye",
+            description=TURKISH_DESC_ISTANBUL,
+        ),  # TR on-site outside İzmir -> dropped
     ]
 
 
 async def fake_assess(self, cand, now):
     title = cand.job.title
-    if title.startswith("Junior Machine"):
+    if title.startswith("Machine Learning Intern"):
         return make_assessment()
     if title.startswith("Yazılım"):
         return make_assessment(
-            posting_language="tr", subscores=SubScores(skills=60, level=60, role=60, logistics=60)
+            level="junior",
+            office_city="İzmir",
+            posting_language="tr",
+            subscores=SubScores(skills=60, level=60, role=60, logistics=60),
         )
     return make_assessment(level="medior")
 
@@ -143,23 +156,25 @@ async def test_dry_run_end_to_end(patched, settings, profile, db, tmp_path):
         1,
         1,
         1,
-        3,
+        5,
     )
     st = _statuses(db)
-    assert st["Junior Machine Learning Engineer@Acme"] == "top"
-    assert st["Junior Machine Learning Engineer@Acme B.V."] == "duplicate"
+    assert st["Machine Learning Intern@Acme"] == "top"
+    assert st["Machine Learning Intern@Acme B.V."] == "duplicate"
     assert st["Yazılım Mühendisi@Epsilon"] == "digest"
-    assert st["Junior Data Analyst@Zeta"] == "gated"
+    assert st["Data Analyst Intern@Zeta"] == "gated"
     assert (
-        st["Junior Data Scientist@Beta"]
+        st["Data Science Intern@Beta"]
         == st["Senior Data Scientist@Gamma"]
         == st["Data Science Intern@Delta"]
+        == st["Junior Data Analyst@Eta"]
+        == st["Junior Software Engineer@Theta"]
         == "filtered"
     )
     text = out.getvalue()
     assert "⚡ Quick apply → https://job-boards.greenhouse.io/acme/jobs/1" in text
     assert "Dear Hiring Team at Acme" in text
-    assert list(tmp_path.glob("out/*/CoverLetter_Acme_JuniorMachineLearningEngineer.pdf"))
+    assert list(tmp_path.glob("out/*/CoverLetter_Acme_MachineLearningIntern.pdf"))
 
 
 @respx.mock

@@ -13,7 +13,15 @@ from job_radar.filters import (
 from job_radar.models import ApplyLink, Country, LinkKind
 from job_radar.textutil import fold, html_to_text, norm_company, norm_title
 
-from .conftest import DUTCH_DESC, ENGLISH_DESC, ENGLISH_DESC_NO_YEARS, NOW, TURKISH_DESC, make_job
+from .conftest import (
+    DUTCH_DESC,
+    ENGLISH_DESC,
+    ENGLISH_DESC_NO_YEARS,
+    NOW,
+    TURKISH_DESC,
+    TURKISH_DESC_ISTANBUL,
+    make_job,
+)
 
 
 def test_text_normalization():
@@ -43,9 +51,12 @@ def test_resolve_country(settings, profile, location, expected):
 @pytest.mark.parametrize(
     ("title", "location", "extra", "reason"),
     [
-        ("Junior Machine Learning Engineer", "Amsterdam", {}, None),
-        ("Data Science Intern", "Amsterdam", {}, None),  # NL: internships welcome
-        ("Yazılım Mühendisi", "Ankara", {}, None),
+        ("Machine Learning Intern", "Amsterdam", {}, None),
+        ("Graduation Internship - Data Science", "Delft", {}, None),
+        ("Afstudeerstage Machine Learning", "Eindhoven", {}, None),
+        ("Junior Machine Learning Engineer", "Amsterdam", {}, "NL: internships only"),
+        ("Graduate Data Scientist", "Utrecht", {}, "NL: internships only"),
+        ("Yazılım Mühendisi", "Ankara", {}, None),  # city is checked once the text is in
         ("Senior Data Scientist", "Amsterdam", {}, "title excluded"),
         ("Medior Data Scientist", "Utrecht", {}, "title excluded"),
         ("Software Engineer II", "Amsterdam", {}, "title excluded"),
@@ -54,7 +65,7 @@ def test_resolve_country(settings, profile, location, expected):
         ("Business Developer", "Amsterdam", {}, "title excluded"),
         ("Account Manager", "Amsterdam", {}, "not a target role"),
         ("Junior Data Analyst", "Berlin, Germany", {}, "outside NL/TR"),
-        ("Data Scientist", "Amsterdam", {"level_hint": "senior"}, "mid/senior"),
+        ("Data Science Intern", "Amsterdam", {"level_hint": "senior"}, "mid/senior"),
         ("Data Scientist", "Istanbul", {"level_hint": "intern"}, "internships not wanted in TR"),
     ],
 )
@@ -83,15 +94,21 @@ def test_prefilter(settings, profile, title, location, extra, reason):
             ENGLISH_DESC_NO_YEARS + " You have 3+ years of experience with Python.",
             "3+ years",
         ),
-        ("Istanbul", TURKISH_DESC, None),
-        ("Istanbul", ENGLISH_DESC, None),
-        ("Istanbul", TURKISH_DESC + " En az 4 yıl deneyimli adaylar.", "4+ years"),
-        ("Istanbul", DUTCH_DESC, "posting in 'nl'"),
+        ("İzmir, Türkiye", TURKISH_DESC, None),
+        ("Bornova, İzmir", ENGLISH_DESC_NO_YEARS, None),
+        ("Izmir", TURKISH_DESC + " En az 4 yıl deneyimli adaylar.", "4+ years"),
+        ("Izmir", DUTCH_DESC, "posting in 'nl'"),
+        ("İstanbul, Türkiye", TURKISH_DESC_ISTANBUL, "on-site in Istanbul"),
+        ("Ankara", ENGLISH_DESC_NO_YEARS, "on-site in Ankara"),
+        ("İstanbul (Remote)", TURKISH_DESC_ISTANBUL, None),
+        ("Istanbul", ENGLISH_DESC_NO_YEARS + " This is a fully remote position.", None),
+        ("Türkiye", TURKISH_DESC_ISTANBUL, None),  # city unclear: Claude decides
     ],
 )
 def test_content_filter_country_rules(settings, profile, location, description, reason):
     rules = Rules(settings, profile)
-    cand = Candidate.of(make_job(location=location, description=description))
+    title = "Machine Learning Intern" if location in ("Amsterdam", "Utrecht") else "ML Engineer"
+    cand = Candidate.of(make_job(title=title, location=location, description=description))
     assert rules.prefilter(cand, NOW) is None
     got = rules.content_filter(cand)
     if reason is None:

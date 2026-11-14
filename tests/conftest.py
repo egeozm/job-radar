@@ -32,8 +32,9 @@ DUTCH_DESC = (
 TURKISH_DESC = (
     "Ekibimize katılacak junior yazılım mühendisi arıyoruz. Python ve makine öğrenmesi konularında bilgili, "
     "takım çalışmasına yatkın, yeni teknolojileri öğrenmeye istekli adaylar başvurabilir. Yeni mezunlar da "
-    "değerlendirilecektir. İstanbul ofisimizde hibrit çalışma imkânı sunuyoruz."
+    "değerlendirilecektir. İzmir ofisimizde hibrit çalışma imkânı sunuyoruz."
 )
+TURKISH_DESC_ISTANBUL = TURKISH_DESC.replace("İzmir", "İstanbul")
 
 
 @pytest.fixture
@@ -74,7 +75,7 @@ def make_job(**kw) -> Job:
     base = dict(
         source="greenhouse",
         source_id="acme:1",
-        title="Junior Machine Learning Engineer",
+        title="Machine Learning Intern",
         company="Acme",
         location="Amsterdam, Netherlands",
         url="https://job-boards.greenhouse.io/acme/jobs/1",
@@ -102,7 +103,7 @@ def make_assessment(**kw) -> JobAssessment:
         posting_language="en",
         dutch_required=False,
         turkish_required=False,
-        level="junior",
+        level="intern",
         years_required=None,
         visa_sponsorship="not_mentioned",
         work_mode="hybrid",

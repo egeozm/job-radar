@@ -33,6 +33,10 @@ class JobAssessment(BaseModel):
     )
     visa_sponsorship: Literal["offered", "not_offered", "not_mentioned"]
     work_mode: Literal["onsite", "hybrid", "remote", "unknown"]
+    office_city: str | None = Field(
+        default=None,
+        description="City the job is based in for on-site/hybrid work, as written; null if fully remote or not stated",
+    )
     role_family: Literal["ai_ml", "data", "software", "other"]
 
 

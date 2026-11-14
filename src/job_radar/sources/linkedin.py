@@ -10,11 +10,13 @@ import asyncio
 import html
 import random
 import re
+from itertools import product
 from urllib.parse import parse_qs, urlparse
 
 from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
 from ..apply_links import link_for
+from ..config import LinkedInSearch
 from ..http import request, short_error
 from ..models import ApplyLink, Country, Job, LinkKind
 from ..textutil import html_to_text, parse_iso
@@ -94,7 +96,8 @@ class LinkedInSource(Source):
         found: dict[str, Job] = {}
         throttled = 0
         for country, rules in ctx.settings.countries.items():
-            for role in ctx.settings.roles:
+            searches = rules.linkedin_searches or [LinkedInSearch(location=rules.linkedin_location)]
+            for role, search in product(ctx.settings.roles, searches):
                 keywords = or_query(search_terms(role, country))
                 for page in range(pages):
                     if self.out_of_time(margin=30):
@@ -102,12 +105,14 @@ class LinkedInSource(Source):
                         return list(found.values())
                     params = {
                         "keywords": keywords,
-                        "location": rules.linkedin_location,
+                        "location": search.location,
                         "f_E": ",".join(str(x) for x in rules.linkedin_experience_levels),
                         "f_TPR": f"r{seconds}",
                         "sortBy": "DD",
                         "start": page * 25,
                     }
+                    if search.remote_only:
+                        params["f_WT"] = 2
                     try:
                         resp = await request(
                             ctx.http, "GET", SEARCH_URL, params=params, retries=1, backoff=5
@@ -127,7 +132,8 @@ class LinkedInSource(Source):
                         break
                     cards = parse_search_html(resp.text, country)
                     for job in cards:
-                        found.setdefault(job.source_id, job)
+                        job.remote = job.remote or search.remote_only
+                        found.setdefault(job.source_id, job).remote |= job.remote
                     await asyncio.sleep(random.uniform(lo, hi))
                     if len(cards) < 10:
                         break

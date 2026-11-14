@@ -11,7 +11,7 @@ from langdetect import DetectorFactory, LangDetectException, detect_langs
 from rapidfuzz import fuzz
 
 from .apply_links import PRIORITY, merge_links
-from .config import Profile, Settings
+from .config import CountryRules, Profile, Settings
 from .models import Country, Job
 from .textutil import fold, norm_company, norm_title
 
@@ -29,6 +29,21 @@ ATS_SOURCES = {
 LEVEL_WORDS = re.compile(
     r"\b(junior|jr|graduate|grad|intern|internship|trainee|entry|starter|yeni mezun|new grad)\b"
 )
+REMOTE_WORDS = re.compile(
+    r"\b(remote|fully remote|uzaktan|evden calis\w*|work from home|wfh|home office|anywhere in turkey)\b"
+)
+
+
+def _places(names: list[str]) -> re.Pattern[str] | None:
+    if not names:
+        return None
+    return re.compile(r"\b(" + "|".join(re.escape(fold(x)) for x in names) + r")\b")
+
+
+def in_onsite_city(rules: CountryRules, *texts: str | None) -> bool:
+    """True if the country has no city limit, or one of the texts names an allowed city."""
+    pattern = _places(rules.onsite_cities)
+    return pattern is None or any(pattern.search(fold(t)) for t in texts if t)
 
 
 @dataclass
@@ -157,6 +172,11 @@ class Rules:
             )
             for c, rules in settings.countries.items()
         }
+        self.must_match = {
+            c: [re.compile(p) for p in rules.title_must_match]
+            for c, rules in settings.countries.items()
+        }
+        self.city_patterns = {c: _places(r.cities) for c, r in settings.countries.items()}
         self.avoid = {norm_company(x) for x in profile.avoid_companies}
         self.dream = {norm_company(x) for x in profile.dream_companies}
         self.skills = sorted({fold(s) for s in profile.skills if len(s.strip()) >= 2})
@@ -205,6 +225,9 @@ class Rules:
                 m = pattern.search(cand.title_norm)
                 if m:
                     return f"title excluded for {country.value} ('{m.group(0)}')"
+            must = self.must_match[country]
+            if must and not any(p.search(cand.title_norm) for p in must):
+                return self.settings.countries[country].title_must_match_reason
         hint = job.extra.get("level_hint")
         if hint == "senior":
             return "board labels it mid/senior level"
@@ -239,6 +262,22 @@ class Rules:
         years = min_years_required(job.description)
         if years is not None and years > rules.max_years:
             return f"asks for {years}+ years of experience"
+        return self.location_rule(job, rules)
+
+    def location_rule(self, job: Job, rules: CountryRules) -> str | None:
+        """Where on-site work is limited to some cities: drop jobs clearly based elsewhere and not
+        remote. Jobs whose city is unclear go on to Claude, whose reading decides in the gate."""
+        if not rules.onsite_cities or job.remote:
+            return None
+        where = " ".join([job.location, *(job.extra.get("location_hints") or [])])
+        if in_onsite_city(rules, where):
+            return None
+        if REMOTE_WORDS.search(fold(f"{where} {job.title} {job.description}")):
+            return None  # may be remote: Claude checks
+        named = self.city_patterns[job.country]
+        m = named.search(fold(where)) if named else None
+        if m:
+            return f"on-site in {m.group(0).title()} (only {', '.join(rules.onsite_cities[:1])} or remote)"
         return None
 
     # -- ranking ------------------------------------------------------------

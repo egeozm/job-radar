@@ -26,8 +26,13 @@ def targets_text(settings: Settings) -> str:
         levels = " or ".join(LEVEL_NAMES.get(level, level) for level in rules.levels)
         langs = " or ".join(LANG_NAMES.get(lang, lang) for lang in rules.languages)
         dutch = "" if rules.dutch_required_ok else "; Dutch must not be required"
+        where = (
+            f"; on-site/hybrid only in {rules.onsite_cities[0]}, elsewhere fully remote only"
+            if rules.onsite_cities
+            else ""
+        )
         lines.append(
-            f"- In {name}: {levels}; postings in {langs}{dutch}; at most {rules.max_years} years of experience asked."
+            f"- In {name}: {levels}{where}; postings in {langs}{dutch}; at most {rules.max_years} years of experience asked."
         )
     return "\n".join(lines)
 

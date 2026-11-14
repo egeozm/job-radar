@@ -1,11 +1,12 @@
 # Job Radar
 
-Twice a day, Job Radar looks for new **junior AI/ML, data science/analyst and software jobs** in the **Netherlands** and **Turkey**. It scores each one against your CV with Claude, writes a tailored cover letter for the best matches, and sends everything to you on **Telegram** with a **⚡ Quick apply** button.
+Twice a day, Job Radar looks for new **AI/ML, data science/analyst and software jobs**: **internships in the Netherlands** and **junior roles in Turkey** (İzmir or remote). It scores each one against your CV with Claude, writes a tailored cover letter for the best matches, and sends everything to you on **Telegram** with a **⚡ Quick apply** button.
 
 | | Netherlands | Turkey |
 |---|---|---|
 | Posting language | English only (Dutch postings and "Dutch required" are dropped) | English or Turkish |
-| Level | Internship or junior | Junior only |
+| Level | Internships only (incl. graduation/thesis internships) | Junior only |
+| Location | Anywhere in NL | On-site/hybrid only in İzmir; elsewhere fully remote only |
 | Experience asked | ≤ 2 years | ≤ 2 years |
 | Cover letter | English | Same language as the posting |
 
@@ -35,9 +36,10 @@ collect ─► dedupe ─► free filters ─► full text ─► pre-rank ─�
   - Optional, each needs a key: Adzuna (NL), Jooble (NL+TR), Google Jobs via SerpAPI, Kariyer.net via Apify.
 - **Free filters:**
   - The country is resolved from cities and aliases.
-  - The title must match a role family, with excludes such as senior, medior, lead, manager, and in Turkey internships.
+  - The title must match a role family, with excludes such as senior, medior, lead, manager, and in Turkey internships. In the Netherlands the title must say it's an internship (intern, internship, stage, afstudeer, thesis, graduation project).
   - The posting language is detected.
   - Dutch-required and "N+ years" checks.
+  - Turkey: jobs clearly based in another city with no mention of remote work are dropped. LinkedIn is searched in İzmir, plus all of Turkey with its Remote filter.
   - Postings older than 14 days are dropped.
 - **Score:** Haiku 5.5 (effort medium) rates four sub-scores, combined with weights:
   - skills 40%
@@ -45,7 +47,7 @@ collect ─► dedupe ─► free filters ─► full text ─► pre-rank ─�
   - role 20%
   - logistics 15%
 
-  Then it is adjusted: −15 if you need sponsorship and the NL employer is not an IND recognised sponsor, +5 for a dream company, +3 if posted in the last 24h. Claude also extracts the facts used by the **country gate** (language, level, years, Dutch required), so nothing outside your rules is ever sent.
+  Then it is adjusted: −15 if you need sponsorship and the NL employer is not an IND recognised sponsor, +5 for a dream company, +3 if posted in the last 24h. Claude also extracts the facts used by the **country gate** (language, level, years, Dutch required, work mode and office city), so nothing outside your rules is ever sent.
 - **Letters:** every claim about you must quote your CV, and code checks each quote. A letter with a claim that cannot be matched is regenerated once, then flagged ❗ on the card.
 
 ## Setup (one time)
