@@ -177,6 +177,9 @@ class Rules:
             for c, rules in settings.countries.items()
         }
         self.city_patterns = {c: _places(r.cities) for c, r in settings.countries.items()}
+        self.remote_regions = {
+            c: p for c, r in settings.countries.items() if (p := _places(r.remote_regions))
+        }
         self.avoid = {norm_company(x) for x in profile.avoid_companies}
         self.dream = {norm_company(x) for x in profile.dream_companies}
         self.skills = sorted({fold(s) for s in profile.skills if len(s.strip()) >= 2})
@@ -196,6 +199,12 @@ class Rules:
         search_country = job.extra.get("search_country")
         if search_country and not fold(job.location):
             return Country(search_country)
+        where = fold(" ".join([job.location, *(job.extra.get("location_hints") or [])]))
+        if job.remote or REMOTE_WORDS.search(where) or "home based" in where:
+            for country, pattern in self.remote_regions.items():
+                if pattern.search(where):
+                    job.remote = True
+                    return country
         return None
 
     def role_family(self, title_norm: str) -> str | None:

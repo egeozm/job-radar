@@ -1,6 +1,6 @@
 # Job Radar
 
-Twice a day, Job Radar looks for new **AI/ML, data science/analyst and software jobs**: **internships in the Netherlands** and **junior roles in Turkey** (İzmir or remote). It scores each one against your CV with Claude, writes a tailored cover letter for the best matches, and sends everything to you on **Telegram** with a **⚡ Quick apply** button.
+Four times a day, Job Radar looks for new **AI/ML, data science/analyst and software jobs**: **internships in the Netherlands** and **junior roles in Turkey** (İzmir or remote). It scores each one against your CV with Claude, writes a tailored cover letter for the best matches, and sends everything to you on **Telegram** with a **⚡ Quick apply** button.
 
 | | Netherlands | Turkey |
 |---|---|---|
@@ -68,7 +68,7 @@ cp .env.example .env        # then fill in the keys (see below)
 3. **Optional sources** (each is skipped without its key):
    - **Adzuna:** developer.adzuna.com, gives `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`.
    - **Jooble:** one key per country, from each country site's API page: `JOOBLE_KEY_NL`, `JOOBLE_KEY_TR`.
-   - **SerpAPI:** serpapi.com, `SERPAPI_KEY`. The free tier is about 250 searches a month; the tool uses at most 3 per run.
+   - **SerpAPI:** serpapi.com, `SERPAPI_KEY`. The free tier is about 250 searches a month; the tool uses at most 2 per run.
    - **Apify:** apify.com, `APIFY_TOKEN`, for Kariyer.net. About $1.5 per 1,000 jobs, usually within the free credit.
 4. **Your profile:**
    ```bash
@@ -84,7 +84,7 @@ cp .env.example .env        # then fill in the keys (see below)
 
 ## Deploy (GitHub Actions, free)
 
-The private repo runs `.github/workflows/hunt.yml` at 06:37 and 16:37 UTC. That is 07:37 and 17:37 Amsterdam time in winter, an hour later in summer. The job database lives on the `state` branch, as a single commit that is force-pushed each run.
+The private repo runs `.github/workflows/hunt.yml` at 06:37, 10:37, 14:37 and 18:37 UTC. That is 07:37, 11:37, 15:37 and 19:37 Amsterdam time in winter, an hour later in summer. Kariyer.net (paid per result) runs only twice a day; Google Jobs uses 2 searches per run to stay within SerpAPI's free 250 a month. The job database lives on the `state` branch, as a single commit that is force-pushed each run.
 
 ```bash
 gh secret set -f .env                 # uploads your keys as repo secrets
@@ -92,7 +92,7 @@ uv run job-radar sync-profile         # uploads profile.yaml as the PROFILE_YAML
 gh workflow run hunt                  # run once now; then it runs on schedule
 ```
 
-After editing `profile/profile.yaml`, run `uv run job-radar sync-profile` again. A run takes about 5–10 minutes, roughly 300–600 of the 2,000 free private-repo minutes a month. Each run's PDFs are also kept as a workflow artifact for 7 days.
+After editing `profile/profile.yaml`, run `uv run job-radar sync-profile` again. A run takes about 3–8 minutes, roughly 400–1,000 of the 2,000 free private-repo minutes a month. Each run's PDFs are also kept as a workflow artifact for 7 days.
 
 ## Configuration
 

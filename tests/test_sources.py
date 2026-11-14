@@ -348,3 +348,27 @@ async def test_api_sources(settings):
     assert kar[0].country == Country.TR and kar[0].source == "kariyer"
     apify_call = respx.calls[-1].request
     assert apify_call.headers["Authorization"] == "Bearer t" and "token" not in str(apify_call.url)
+
+
+async def test_quota_sources_can_run_less_often(settings, db):
+    from datetime import timedelta
+
+    from job_radar.config import Secrets
+    from job_radar.sources.base import Source, SourceContext, run_source
+
+    class Paid(Source):
+        name = "kariyer_apify"
+
+        async def fetch(self, ctx):
+            return []
+
+    def ctx(now):
+        return SourceContext(settings, Secrets(), None, now - timedelta(hours=4), now, db=db)
+
+    assert settings.source("kariyer_apify").opt("min_hours_between_runs") == 11
+    first = await run_source(Paid(), ctx(NOW), 10)
+    assert first.skipped is None
+    soon = await run_source(Paid(), ctx(NOW + timedelta(hours=4)), 10)
+    assert soon.skipped and "runs every 11h" in soon.skipped
+    later = await run_source(Paid(), ctx(NOW + timedelta(hours=12)), 10)
+    assert later.skipped is None

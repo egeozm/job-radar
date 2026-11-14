@@ -42,6 +42,8 @@ countries:
     # On-site/hybrid only in İzmir; anywhere else in Turkey only if fully remote.
     onsite_cities: [Izmir, Bornova, Karsiyaka, Konak, Bayrakli, Buca, Cigli, Gaziemir, Balcova, Narlidere,
                     Karabaglar, Guzelbahce, Urla, Torbali, Menemen, Kemalpasa, Aliaga, Seferihisar, Cesme]
+    # Remote jobs listed only as "EMEA" / "Worldwide" are open to Turkey too.
+    remote_regions: [emea, worldwide, anywhere, global]
     level_terms: [junior, jr, "yeni mezun", "entry level", graduate, "new grad"]
     linkedin_location: Türkiye
     linkedin_searches:
@@ -135,15 +137,16 @@ sources:
   glassdoor: {enabled: false, results_per_query: 30}
   adzuna: {enabled: true, results_per_query: 50}
   jooble: {enabled: true, results_per_query: 50, hosts: {NL: jooble.org, TR: jooble.org}}
-  google_jobs: {enabled: true, max_searches_per_run: 3, reserve: 10}
+  google_jobs: {enabled: true, max_searches_per_run: 2, reserve: 10}   # 4 runs/day × 2 ≈ 240/month (free: 250)
   kariyer_apify:
     enabled: true
     actor: unfenced-group~kariyer-net-scraper
-    max_results_per_query: 25
-    queries: ["junior yazılım", "veri bilimi", "yapay zeka", "veri analisti"]
+    max_results_per_query: 12
+    min_hours_between_runs: 11   # twice a day: ~2,900 results/month ≈ $4, within Apify's free $5
+    queries: ["junior yazılım izmir", "yazılım uzaktan", "veri bilimi", "yapay zeka"]
 
 notify:
-  summary: always            # always | on_change
+  summary: on_change         # always | on_change (only when something was sent, or a problem/alert)
   timezone: Europe/Amsterdam
   max_digest_items: 15
 

@@ -46,6 +46,8 @@ class CountryRules(BaseModel):
     title_must_match_reason: str = "title lacks a required word"
     # Empty = any city. Otherwise on-site/hybrid jobs only in these cities; elsewhere remote only.
     onsite_cities: list[str] = Field(default_factory=list)
+    # Remote jobs whose location names only one of these regions count for this country.
+    remote_regions: list[str] = Field(default_factory=list)
     cities: list[str] = Field(default_factory=list)
     country_aliases: list[str] = Field(default_factory=list)
     level_terms: list[str] = Field(default_factory=list)

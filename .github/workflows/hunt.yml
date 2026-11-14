@@ -2,9 +2,9 @@ name: hunt
 
 on:
   schedule:
-    # 06:37 and 16:37 UTC = 07:37 / 17:37 Amsterdam in winter (an hour later in summer).
-    # Odd minutes avoid GitHub's top-of-the-hour scheduling delays.
-    - cron: "37 6,16 * * *"
+    # 06:37, 10:37, 14:37, 18:37 UTC = 07:37 / 11:37 / 15:37 / 19:37 Amsterdam in winter
+    # (an hour later in summer). Odd minutes avoid GitHub's top-of-the-hour scheduling delays.
+    - cron: "37 6,10,14,18 * * *"
   workflow_dispatch:
     inputs:
       dry_run:

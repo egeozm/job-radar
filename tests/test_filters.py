@@ -41,7 +41,11 @@ def test_text_normalization():
         ("İstanbul, Türkiye", Country.TR),
         ("Maslak, Istanbul", Country.TR),
         ("Berlin, Germany", None),
-        ("Remote - EMEA", None),
+        ("Remote - EMEA", Country.TR),  # remote EMEA/worldwide counts as remote for Turkey
+        ("Home based - EMEA", Country.TR),
+        ("Remote, United States", None),
+        ("Remote - Europe", None),
+        ("London (EMEA HQ)", None),  # not remote
     ],
 )
 def test_resolve_country(settings, profile, location, expected):

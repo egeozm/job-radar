@@ -84,8 +84,20 @@ class SourceResult:
     seconds: float = 0.0
 
 
+def _too_soon(source: Source, ctx: SourceContext) -> str | None:
+    """Paid/quota-limited sources can be set to run less often than the schedule."""
+    every = float(ctx.settings.source(source.name).opt("min_hours_between_runs", 0) or 0)
+    last = ctx.db.meta_get(f"last_fetch:{source.name}") if ctx.db and every else None
+    if not last:
+        return None
+    hours = (ctx.now - datetime.fromisoformat(last)).total_seconds() / 3600
+    if hours < every:
+        return f"ran {hours:.0f}h ago; runs every {every:.0f}h to save quota"
+    return None
+
+
 async def run_source(source: Source, ctx: SourceContext, timeout: float) -> SourceResult:
-    reason = source.check(ctx)
+    reason = source.check(ctx) or _too_soon(source, ctx)
     if reason:
         return SourceResult(source.name, [], skipped=reason)
     start = time.monotonic()
@@ -97,6 +109,8 @@ async def run_source(source: Source, ctx: SourceContext, timeout: float) -> Sour
         jobs, error = [], f"timed out after {timeout:.0f}s"
     except Exception as exc:  # one source must never break the run
         jobs, error = [], short_error(exc)
+    if error is None and ctx.db:
+        ctx.db.meta_set(f"last_fetch:{source.name}", ctx.now.isoformat())
     return SourceResult(
         source.name,
         jobs,

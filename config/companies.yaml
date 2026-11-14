@@ -49,6 +49,8 @@ companies:
   countries:
   - NL
   careers_url: https://jobs.picnic.app/en
+  ats: smartrecruiters
+  slug: picnic
 - name: Mollie
   countries:
   - NL
@@ -145,6 +147,8 @@ companies:
   countries:
   - NL
   careers_url: https://bird.com/careers
+  ats: greenhouse
+  slug: bird
 - name: DEPT
   countries:
   - NL
@@ -155,6 +159,8 @@ companies:
   countries:
   - NL
   careers_url: https://xebia.com/careers/
+  ats: greenhouse
+  slug: xebiaapac
 - name: ORTEC
   countries:
   - NL
@@ -237,6 +243,8 @@ companies:
   countries:
   - NL
   careers_url: https://www.uber.com/global/en/careers/
+  ats: smartrecruiters
+  slug: uber
 - name: Signify
   countries:
   - NL
@@ -299,6 +307,8 @@ companies:
 - name: Insider
   countries:
   - TR
+  ats: greenhouse
+  slug: insider
 - name: Dream Games
   countries:
   - TR
@@ -427,3 +437,226 @@ companies:
     host: unilever.wd3.myworkdayjobs.com
     tenant: unilever
     site: Unilever_Early_Careers
+- name: KPN
+  countries:
+  - NL
+  ats: smartrecruiters
+  slug: kpn
+- name: Ahold Delhaize
+  countries:
+  - NL
+- name: Coolblue
+  countries:
+  - NL
+  ats: smartrecruiters
+  slug: coolblue
+- name: Thales
+  countries:
+  - NL
+  ats: smartrecruiters
+  slug: thales
+- name: TNO
+  countries:
+  - NL
+- name: Vanderlande
+  countries:
+  - NL
+- name: KLM
+  countries:
+  - NL
+- name: dsm-firmenich
+  countries:
+  - NL
+- name: Randstad
+  countries:
+  - NL
+- name: Deloitte
+  countries:
+  - NL
+- name: Capgemini
+  countries:
+  - NL
+- name: Elsevier
+  countries:
+  - NL
+  ats: greenhouse
+  slug: elsevier
+- name: AFAS Software
+  countries:
+  - NL
+- name: Achmea
+  countries:
+  - NL
+- name: NN Group
+  countries:
+  - NL
+- name: Aegon
+  countries:
+  - NL
+- name: Eneco
+  countries:
+  - NL
+- name: Alliander
+  countries:
+  - NL
+- name: Funda
+  countries:
+  - NL
+  ats: recruitee
+  slug: funda
+- name: Marktplaats
+  countries:
+  - NL
+- name: Prodrive Technologies
+  countries:
+  - NL
+- name: Lely
+  countries:
+  - NL
+- name: Canon Production Printing
+  countries:
+  - NL
+- name: Da Vinci Trading
+  countries:
+  - NL
+- name: Hiber
+  countries:
+  - NL
+- name: Mews
+  countries:
+  - NL
+- name: Docusign
+  countries:
+  - NL
+- name: Netflix
+  countries:
+  - NL
+- name: Tesla
+  countries:
+  - NL
+- name: Messagebird
+  countries:
+  - NL
+- name: Lightyear
+  countries:
+  - NL
+- name: Fastned
+  countries:
+  - NL
+  ats: recruitee
+  slug: fastned
+- name: Studocu
+  countries:
+  - NL
+- name: Effectory
+  countries:
+  - NL
+  ats: recruitee
+  slug: effectory
+- name: Otrium
+  countries:
+  - NL
+- name: Swapfiets
+  countries:
+  - NL
+- name: Ohme
+  countries:
+  - NL
+  ats: greenhouse
+  slug: ohme
+- name: Volt
+  countries:
+  - NL
+- name: Amazon
+  countries:
+  - NL
+- name: Adevinta
+  countries:
+  - NL
+- name: Kramp
+  countries:
+  - NL
+- name: Takeaway
+  countries:
+  - NL
+- name: Pon
+  countries:
+  - NL
+- name: Rituals
+  countries:
+  - NL
+- name: Too Good To Go
+  countries:
+  - NL
+  ats: ashby
+  slug: toogoodtogo
+- name: ShipsGo
+  countries:
+  - TR
+- name: Onex
+  countries:
+  - TR
+- name: Mage
+  countries:
+  - TR
+- name: KolayOto
+  countries:
+  - TR
+- name: Canonical
+  countries:
+  - TR
+  ats: greenhouse
+  slug: canonical
+- name: GitLab
+  countries:
+  - TR
+  ats: greenhouse
+  slug: gitlab
+- name: Automattic
+  countries:
+  - TR
+- name: Sezzle
+  countries:
+  - TR
+  ats: greenhouse
+  slug: sezzle
+- name: Deel
+  countries:
+  - TR
+- name: Toptal
+  countries:
+  - TR
+  ats: lever
+  slug: toptal
+- name: Doist
+  countries:
+  - TR
+- name: Zapier
+  countries:
+  - TR
+  ats: ashby
+  slug: zapier
+- name: Hotjar
+  countries:
+  - TR
+- name: Wikimedia Foundation
+  countries:
+  - TR
+  ats: greenhouse
+  slug: wikimedia
+- name: Grafana Labs
+  countries:
+  - TR
+  ats: greenhouse
+  slug: grafanalabs
+- name: Mattermost
+  countries:
+  - TR
+  ats: greenhouse
+  slug: mattermost
+- name: Kuehne+Nagel
+  countries:
+  - TR
+- name: Sampas
+  countries:
+  - TR

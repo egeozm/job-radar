@@ -211,7 +211,7 @@ def telegram_setup() -> None:
             if len(chats) == 1:
                 tg.chat_id = next(iter(chats))
                 await tg.send_message(
-                    "✅ <b>Job Radar is connected.</b>\nYou'll get matches here twice a day: a card per top "
+                    "✅ <b>Job Radar is connected.</b>\nYou'll get matches here four times a day: a card per top "
                     "match with ⚡ Quick apply, the cover letter and its PDF, plus a list of good matches."
                 )
             return me, chats
