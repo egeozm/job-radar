@@ -99,6 +99,7 @@ class JoobleSource(Source):
         cfg = ctx.settings.source(self.name)
         per_page = int(cfg.opt("results_per_query", 50))
         hosts = cfg.opt("hosts", {}) or {}
+        custom = cfg.opt("queries", {}) or {}  # per-country search list replacing the role terms
         cutoff = ctx.since - timedelta(hours=ctx.settings.lookback_margin_hours)
         found: dict[str, Job] = {}
         for country, rules in ctx.settings.countries.items():
@@ -106,7 +107,7 @@ class JoobleSource(Source):
             if not key:
                 continue
             host = hosts.get(country.value, "jooble.org")
-            terms = list(
+            terms = custom.get(country.value) or list(
                 dict.fromkeys(t for role in ctx.settings.roles for t in search_terms(role, country))
             )
             for term in terms:

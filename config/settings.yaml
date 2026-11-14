@@ -137,7 +137,24 @@ sources:
   glassdoor: {enabled: false, results_per_query: 30}
   adzuna: {enabled: true, results_per_query: 50}
   # Keys are per country site: request one at nl.jooble.org/api/about and one at tr.jooble.org/api/about.
-  jooble: {enabled: true, results_per_query: 50, hosts: {NL: nl.jooble.org, TR: tr.jooble.org}}
+  # Free plan: 100 requests/day per key. Each search = 1 request, × 4 runs a day (NL 9 → 36, TR 20 → 80).
+  jooble:
+    enabled: true
+    results_per_query: 50
+    hosts: {NL: nl.jooble.org, TR: tr.jooble.org}
+    # Jooble matches keywords loosely, so plain role searches return no NL internships.
+    # These phrases were tested on nl.jooble.org (Nov 2026). TR uses the role search terms.
+    queries:
+      NL:
+        - AI internship
+        - internship data science
+        - afstudeerstage AI
+        - stage data science
+        - afstudeerstage data
+        - stage software developer
+        - afstudeerstage software
+        - data analyst intern
+        - thesis machine learning
   # Off: Google for Jobs returns nothing for the Netherlands and SerpAPI doesn't support Turkey (tested Nov 2026).
   google_jobs: {enabled: false, max_searches_per_run: 2, reserve: 10}
   kariyer_apify:
