@@ -54,3 +54,4 @@ ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/job_radar/cli.py" = ["B008"]  # typer.Option defaults are the idiomatic typer style
+"tests/test_alerts.py" = ["F811"]  # reuses the `patched` fixture from test_pipeline

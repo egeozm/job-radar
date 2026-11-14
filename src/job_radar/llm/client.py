@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any, TypeVar
 
+import anthropic
 from anthropic import AsyncAnthropic
 from pydantic import BaseModel
 
@@ -28,6 +29,26 @@ class BudgetExceeded(LLMError):
     pass
 
 
+class AccountProblem(LLMError):
+    """Credit ran out, or the API key was rejected: every later call would fail too."""
+
+
+def account_problem(exc: Exception) -> AccountProblem | None:
+    text = str(exc).lower()
+    if isinstance(exc, anthropic.BadRequestError) and ("credit" in text or "billing" in text):
+        return AccountProblem(
+            "Your Anthropic credit has run out. Top up at console.anthropic.com → Billing; "
+            "jobs stay queued and are scored on the next run."
+        )
+    if isinstance(exc, anthropic.AuthenticationError):
+        return AccountProblem(
+            "The Anthropic API key was rejected (revoked or wrong). Update ANTHROPIC_API_KEY."
+        )
+    if isinstance(exc, anthropic.PermissionDeniedError):
+        return AccountProblem(f"The Anthropic API key lacks permission: {str(exc)[:160]}")
+    return None
+
+
 class Claude:
     def __init__(self, settings: LLMSettings, db: DB | None = None, api_key: str | None = None):
         self.settings = settings
@@ -40,6 +61,7 @@ class Claude:
         self.sem = asyncio.Semaphore(settings.concurrency)
         self.run_cost = 0.0
         self.calls = 0
+        self.fatal: AccountProblem | None = None
 
     # -- money --------------------------------------------------------------
 
@@ -78,6 +100,8 @@ class Claude:
         schema: type[T],
         max_tokens: int = 8000,
     ) -> T:
+        if self.fatal:
+            raise self.fatal  # don't keep calling once credit is gone or the key is rejected
         if not self.can_spend(purpose):
             raise BudgetExceeded(f"monthly budget reached for {purpose}")
         kwargs: dict[str, Any] = {
@@ -89,13 +113,22 @@ class Claude:
             "output_config": {"effort": effort},
         }
         async with self.sem:
-            # Server-side refusal fallbacks exist for Opus/Sonnet/Fable models, not Haiku.
-            if self.settings.refusal_fallbacks and not model.startswith("claude-haiku"):
-                resp = await self.client.beta.messages.parse(
-                    **kwargs, betas=[FALLBACK_BETA], fallbacks="default"
-                )
-            else:
-                resp = await self.client.messages.parse(**kwargs)
+            if self.fatal:
+                raise self.fatal
+            try:
+                # Server-side refusal fallbacks exist for Opus/Sonnet/Fable models, not Haiku.
+                if self.settings.refusal_fallbacks and not model.startswith("claude-haiku"):
+                    resp = await self.client.beta.messages.parse(
+                        **kwargs, betas=[FALLBACK_BETA], fallbacks="default"
+                    )
+                else:
+                    resp = await self.client.messages.parse(**kwargs)
+            except anthropic.APIStatusError as exc:
+                problem = account_problem(exc)
+                if problem:
+                    self.fatal = problem
+                    raise problem from exc
+                raise
         served_by = getattr(resp, "model", None) or model
         cost = self.cost_of(served_by, resp.usage)
         self.run_cost += cost

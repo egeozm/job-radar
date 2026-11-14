@@ -20,7 +20,7 @@ from .db import DB, DIGEST, DUPLICATE, FILTERED, GATED, LOW, QUEUED, TOP
 from .enrich import SponsorIndex, fetch_full_texts, sync_ind_register
 from .filters import Candidate, Rules, dedupe_batch, same_title
 from .http import make_client, short_error
-from .llm.client import BudgetExceeded, Claude, LLMRefusal
+from .llm.client import AccountProblem, BudgetExceeded, Claude, LLMRefusal
 from .llm.schemas import JobAssessment
 from .llm.scorer import Scorer
 from .llm.writer import LetterWriter
@@ -54,8 +54,13 @@ class RunStats:
     feedback: int = 0
     cost: float = 0.0
     problems: list[str] = field(default_factory=list)
+    alerts: list[str] = field(default_factory=list)  # need your action: shown first, with ❗
     drop_reasons: Counter = field(default_factory=Counter)
     sources: list[SourceResult] = field(default_factory=list)
+
+    def alert(self, msg: str) -> None:
+        if msg not in self.alerts:
+            self.alerts.append(msg)
 
     def drop(self, reason: str) -> None:
         self.filtered += 1
@@ -76,6 +81,7 @@ class RunStats:
             "feedback": self.feedback,
             "cost": round(self.cost, 4),
             "problems": self.problems,
+            "alerts": self.alerts,
             "drop_reasons": dict(self.drop_reasons.most_common(15)),
             "sources": {
                 r.name: {
@@ -265,20 +271,26 @@ async def _score(
 ) -> list[Match]:
     matches: list[Match] = []
 
+    errors: list[str] = []
+
     async def one(cand: Candidate) -> None:
         try:
             a = await scorer.assess(cand, now)
+        except AccountProblem as exc:
+            stats.alert(str(exc))
+            return
         except BudgetExceeded:
-            if "budget" not in " ".join(stats.problems):
-                stats.problems.append(
-                    "monthly Claude budget reached: scoring paused, jobs stay queued"
-                )
+            stats.alert(
+                f"Monthly Claude budget (${settings.llm.monthly_budget_usd:.0f}) reached: scoring is "
+                "paused until next month or until you raise monthly_budget_usd. Jobs stay queued."
+            )
             return
         except LLMRefusal:
             db.update_job(cand.job.uid, status=FILTERED, reason="Claude declined to assess")
             return
         except Exception as exc:
             db.bump_attempts(cand.job.uid)
+            errors.append(short_error(exc))
             stats.problems.append(f"scoring {cand.job.company}: {short_error(exc)}")
             return
         stats.scored += 1
@@ -302,6 +314,8 @@ async def _score(
 
     await asyncio.gather(*(one(c) for c in pool))
     db.commit()
+    if errors and len(errors) >= max(3, len(pool) // 2):
+        stats.alert(f"Claude scoring failed for {len(errors)} of {len(pool)} jobs ({errors[0]}).")
     return sorted(matches, key=lambda m: m.score, reverse=True)
 
 
@@ -317,9 +331,14 @@ async def _write_letters(
     async def one(m: Match) -> None:
         try:
             result = await writer.write(m.cand, m.assessment, now)
+        except AccountProblem as exc:
+            stats.alert(str(exc))
+            return
         except BudgetExceeded:
-            if "letters paused" not in " ".join(stats.problems):
-                stats.problems.append("letters paused: 85% of the monthly Claude budget used")
+            stats.alert(
+                "Cover letters paused: 85% of the monthly Claude budget is used. Matches are still "
+                "sent; tap ✍️ Letter later or raise monthly_budget_usd."
+            )
             return
         except Exception as exc:
             stats.problems.append(f"letter {m.cand.job.company}: {short_error(exc)}")
@@ -492,7 +511,18 @@ async def run(
             db.commit()
 
             stats.cost = claude.run_cost
-            if settings.notify.summary == "always" or tops or goods or stats.problems:
+            spent, budget = claude.month_spend(), settings.llm.monthly_budget_usd
+            if spent >= 0.8 * budget and not any("budget" in a for a in stats.alerts):
+                stats.alert(
+                    f"Claude spend this month is ${spent:.2f} of your ${budget:.0f} budget."
+                )
+            if (
+                settings.notify.summary == "always"
+                or tops
+                or goods
+                or stats.problems
+                or stats.alerts
+            ):
                 local = datetime.now(ZoneInfo(settings.notify.timezone)).strftime("%a %d %b, %H:%M")
                 await notifier.summary(
                     summary_html(
@@ -500,8 +530,30 @@ async def run(
                     )
                 )
         ok = True
+    except Exception as exc:
+        if not dry_run:
+            await send_crash_alert(secrets, exc)
+        raise
     finally:
         stats.cost = claude.run_cost
         db.prune(settings.prune_after_days)
         db.finish_run(run_id, ok, stats.to_dict(), stats.cost)
     return stats
+
+
+async def send_crash_alert(secrets: Secrets, exc: BaseException) -> None:
+    """Best effort: tell you on Telegram that a run crashed (the scheduled run also shows as failed)."""
+    if not (secrets.telegram_bot_token and secrets.telegram_chat_id):
+        return
+    text = (
+        "❗ <b>Job Radar run failed</b>\n"
+        f"{html.escape(short_error(exc))}\n"
+        "Nothing was lost: unsent jobs are retried on the next run."
+    )
+    try:
+        async with make_client() as http:
+            await Telegram(http, secrets.telegram_bot_token, secrets.telegram_chat_id).send_message(
+                text
+            )
+    except Exception:
+        pass

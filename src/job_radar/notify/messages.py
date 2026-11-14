@@ -162,7 +162,8 @@ def summary_html(stats: Any, now_local: str, month_spend: float, budget: float) 
         warn = f" ⚠{len(r.warnings)}" if r.warnings else ""
         return f"{r.name} {len(r.jobs)} ✓{warn}"
 
-    lines = [
+    lines = [f"❗ <b>{esc(a)}</b>" for a in getattr(stats, "alerts", [])]
+    lines += [
         f"🛰 <b>Job Radar</b> · {esc(now_local)}",
         f"📥 fetched {stats.fetched} · new {stats.new} · passed filters {stats.passed} · scored {stats.scored}",
         f"📨 sent {stats.top} top · {stats.digest} good · {stats.letters} letters",
