@@ -1,0 +1,142 @@
+# Job Radar settings. Secrets live in .env (locally) / GitHub secrets; your profile in profile/profile.yaml.
+# Regex patterns are matched against "folded" text: lowercase, no accents (ş→s, ı→i, ü→u, ...).
+
+countries:
+  NL:
+    languages: [en]                 # keep English postings only
+    levels: [intern, junior]        # allowed levels (Claude's assessment)
+    max_years: 2                    # drop postings asking for more years of experience
+    dutch_required_ok: false        # drop English postings that require Dutch
+    letter_language: en             # cover letters always in English
+    exclude_title_patterns: []
+    level_terms: [junior, graduate, intern, internship, trainee, "entry level", starter]
+    linkedin_location: Netherlands
+    linkedin_experience_levels: [1, 2]   # 1 = Internship, 2 = Entry level
+    indeed_country: netherlands
+    google_location: Netherlands
+    google_gl: nl
+    google_level_query: "(junior OR graduate OR internship)"
+    jooble_location: Nederland
+    adzuna_country: nl
+    country_aliases: [netherlands, nederland, holland, "the netherlands", nl]
+    cities: [Amsterdam, Rotterdam, Utrecht, Eindhoven, "The Hague", "Den Haag", "'s-Gravenhage", Delft, Leiden,
+             Maastricht, Groningen, Nijmegen, Arnhem, Haarlem, Amstelveen, Hoofddorp, Tilburg, Breda,
+             "'s-Hertogenbosch", "Den Bosch", Enschede, Zwolle, Amersfoort, Almere, Heerlen, Sittard, Geleen,
+             Venlo, Veldhoven, Schiphol, Diemen, Zaandam, Leeuwarden, Apeldoorn, Deventer, Hilversum,
+             Wageningen, Rijswijk, Zoetermeer, Capelle aan den IJssel, Dordrecht, Alkmaar, Best, Helmond,
+             Nieuwegein, Houten, Leidschendam, Noordwijk, Oss, Roermond, Hengelo, Ede, Barendrecht]
+
+  TR:
+    languages: [en, tr]             # English or Turkish postings
+    levels: [junior]                # junior only, no internships
+    max_years: 2
+    dutch_required_ok: true
+    letter_language: auto           # letter in the posting's language (EN or TR)
+    exclude_title_patterns:
+      - '\b(intern|interns|internship|stajyer|staj|stajer|staj programi)\b'
+      - '\b(long term|part time|uzun donem) (intern|stajyer)\b'
+    level_terms: [junior, jr, "yeni mezun", "entry level", graduate, "new grad"]
+    linkedin_location: Türkiye
+    linkedin_experience_levels: [2]      # 2 = Entry level
+    indeed_country: turkey
+    google_location: Turkey
+    google_gl: tr
+    google_level_query: "(junior OR \"yeni mezun\")"
+    jooble_location: Türkiye
+    country_aliases: [turkey, turkiye, "republic of turkiye", tr]
+    cities: [Istanbul, Ankara, Izmir, Bursa, Antalya, Kocaeli, Gebze, Eskisehir, Konya, Kayseri, Adana,
+             Mersin, Gaziantep, Sakarya, Tekirdag, Trabzon, Samsun, Denizli, Manisa, Balikesir, Mugla,
+             Bodrum, Edirne, Canakkale, Duzce, Bolu, Erzurum, Diyarbakir, Malatya, Hatay, Aydin, Isparta,
+             Maslak, Levent, Atasehir, Kadikoy, Sisli, Besiktas, Sariyer, Umraniye, Kartal, Pendik, Tuzla]
+
+roles:
+  - name: ai_ml
+    label: AI / ML Engineer
+    title_patterns: ['machine learning', '\bml\b', '\bai\b', 'artificial intelligence', 'deep learning',
+                     'computer vision', '\bnlp\b', 'natural language', '\bllm', 'gen ?ai', 'generative',
+                     'applied scien', 'research engineer', 'yapay zeka', 'makine ogren', 'derin ogren',
+                     'goruntu isleme']
+    search_terms_en: ["machine learning engineer", "AI engineer", "ML engineer", "computer vision engineer",
+                      "NLP engineer", "LLM engineer"]
+    search_terms_tr: ["yapay zeka mühendisi", "makine öğrenmesi mühendisi"]
+    google_query: '"machine learning engineer" OR "AI engineer"'
+
+  - name: data
+    label: Data Scientist / Analyst
+    title_patterns: ['data scien', 'data analy', '\banalytics\b', 'business intelligence', '\bbi\b',
+                     'quantitative', '\bquant\b', 'insights analyst', 'product analyst', 'statistic',
+                     'veri bilim', 'veri analist', 'veri analiz', 'is zekasi']
+    search_terms_en: ["data scientist", "data analyst", "business intelligence analyst", "machine learning scientist"]
+    search_terms_tr: ["veri bilimci", "veri analisti"]
+    google_query: '"data scientist" OR "data analyst"'
+
+  - name: software
+    label: Software Engineer
+    title_patterns: ['software (engineer|developer|engineering)', '\b(backend|back end)\b', 'full ?stack',
+                     'python (developer|engineer)', '\bdeveloper\b', '\bprogrammer\b', 'yazilim',
+                     'gelistirici']
+    search_terms_en: ["software engineer", "backend developer", "python developer", "full stack developer"]
+    search_terms_tr: ["yazılım mühendisi", "yazılım geliştirici"]
+    google_query: '"software engineer" OR "backend developer"'
+
+# Titles dropped in every country (Turkey also drops internships, see above).
+exclude_title_patterns:
+  - '\b(senior|snr|sr|medior|mid level|mid senior|lead|principal|staff|head|chief|manager|director|vp|architect|expert|kidemli)\b'
+  - '\b(ii|iii|iv)\b'
+  - '\b(phd|postdoc|post doc|professor|lecturer|docent)\b'
+  - '\b(sales\w*|account (executive|manager)|business develop\w*|recruit\w*|marketing|teacher|ogretmen|nurse|driver|warehouse|technician)\b'
+
+thresholds:
+  top: 75                   # card + cover letter + PDF
+  digest: 60                # compact list with ⚡ Apply / ✍️ Letter buttons
+  max_scored_per_run: 40    # jobs sent to Claude per run (best pre-ranked first)
+  max_letters_per_run: 8
+  max_age_days: 14
+  max_detail_fetches: 60
+
+weights:                    # sub-score weights (sum to 1) and adjustments
+  skills: 0.40
+  level: 0.25
+  role: 0.20
+  logistics: 0.15
+  not_sponsor_penalty: 15   # NL job, you need sponsorship, employer not an IND recognised sponsor
+  dream_company_bonus: 5
+  fresh_bonus: 3
+  fresh_hours: 24
+
+llm:
+  score_model: claude-opus-5-5
+  score_effort: low
+  letter_model: claude-opus-5-5
+  letter_effort: medium      # raise to "high" for even more polished letters
+  monthly_budget_usd: 40
+  letters_stop_at: 0.85      # letters pause at 85% of the budget, scoring at 100%
+  concurrency: 4
+  refusal_fallbacks: true    # Anthropic server-side fallback if a request is declined
+  prices:                    # USD per million tokens (cache_write = 5-minute TTL)
+    claude-opus-5-5: {input: 4.0, output: 20.0, cache_read: 0.20, cache_write: 5.0}
+    claude-sonnet-5-5: {input: 2.0, output: 10.0, cache_read: 0.10, cache_write: 2.5}
+    claude-haiku-5-5: {input: 0.10, output: 0.50, cache_read: 0.01, cache_write: 0.125}
+
+sources:
+  ats: {enabled: true}
+  linkedin: {enabled: true, pages_per_query: 2, delay_seconds: [2.0, 5.0], max_detail_fetches: 40}
+  indeed: {enabled: true, results_per_query: 40}
+  glassdoor: {enabled: false, results_per_query: 30}
+  adzuna: {enabled: true, results_per_query: 50}
+  jooble: {enabled: true, results_per_query: 50, hosts: {NL: jooble.org, TR: jooble.org}}
+  google_jobs: {enabled: true, max_searches_per_run: 3, reserve: 10}
+  kariyer_apify:
+    enabled: true
+    actor: unfenced-group~kariyer-net-scraper
+    max_results_per_query: 25
+    queries: ["junior yazılım", "veri bilimi", "yapay zeka", "veri analisti"]
+
+notify:
+  summary: always            # always | on_change
+  timezone: Europe/Amsterdam
+  max_digest_items: 15
+
+lookback_margin_hours: 2
+first_run_lookback_hours: 72
+prune_after_days: 45

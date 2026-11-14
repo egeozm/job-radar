@@ -1,0 +1,84 @@
+# Seed list of employers. `job-radar discover-ats --seed` resolves these into config/companies.yaml.
+# Add your own: name + countries (+ careers_url helps discovery). `slug` is an optional hint.
+companies:
+  # --- Netherlands -----------------------------------------------------------
+  - {name: Adyen, countries: [NL], careers_url: "https://careers.adyen.com/vacancies", slug: adyen}
+  - {name: Booking.com, countries: [NL], careers_url: "https://jobs.booking.com/booking/jobs"}
+  - {name: ASML, countries: [NL], careers_url: "https://www.asml.com/en/careers/find-your-job"}
+  - {name: Philips, countries: [NL, TR], careers_url: "https://www.careers.philips.com/global/en"}
+  - {name: ING, countries: [NL, TR], careers_url: "https://careers.ing.com/en/"}
+  - {name: ABN AMRO, countries: [NL], careers_url: "https://www.werkenbijabnamro.nl/en"}
+  - {name: Rabobank, countries: [NL], careers_url: "https://rabobank.jobs/en/"}
+  - {name: Picnic, countries: [NL], careers_url: "https://jobs.picnic.app/en"}
+  - {name: Mollie, countries: [NL], careers_url: "https://jobs.mollie.com/"}
+  - {name: bol, countries: [NL], careers_url: "https://careers.bol.com/en/"}
+  - {name: Elastic, countries: [NL], careers_url: "https://jobs.elastic.co/jobs", slug: elastic}
+  - {name: Nebius, countries: [NL], careers_url: "https://careers.nebius.com/"}
+  - {name: Optiver, countries: [NL], careers_url: "https://optiver.com/working-at-optiver/career-opportunities/"}
+  - {name: IMC Trading, countries: [NL], careers_url: "https://www.imc.com/eu/careers/jobs", slug: imc}
+  - {name: Flow Traders, countries: [NL], careers_url: "https://www.flowtraders.com/careers/open-positions"}
+  - {name: TomTom, countries: [NL], careers_url: "https://www.tomtom.com/careers/joboverview/"}
+  - {name: Just Eat Takeaway.com, countries: [NL], careers_url: "https://careers.justeattakeaway.com/global/en/search-results"}
+  - {name: Miro, countries: [NL], slug: realtimeboardglobal}
+  - {name: Databricks, countries: [NL], slug: databricks}
+  - {name: Catawiki, countries: [NL], careers_url: "https://www.catawiki.com/en/careers"}
+  - {name: bunq, countries: [NL], careers_url: "https://www.bunq.com/careers"}
+  - {name: Bitvavo, countries: [NL], careers_url: "https://bitvavo.com/en/careers"}
+  - {name: Backbase, countries: [NL], careers_url: "https://www.backbase.com/careers"}
+  - {name: WeTransfer, countries: [NL], slug: wetransfer}
+  - {name: Tiqets, countries: [NL], careers_url: "https://careers.tiqets.com/"}
+  - {name: Framer, countries: [NL], slug: framer}
+  - {name: Bird, countries: [NL], careers_url: "https://bird.com/careers"}
+  - {name: DEPT, countries: [NL], careers_url: "https://www.deptagency.com/careers/"}
+  - {name: Xebia, countries: [NL], careers_url: "https://xebia.com/careers/"}
+  - {name: ORTEC, countries: [NL], careers_url: "https://ortec.com/en/careers/vacancies"}
+  - {name: Shell, countries: [NL, TR], careers_url: "https://www.shell.com/careers.html"}
+  - {name: NXP Semiconductors, countries: [NL], careers_url: "https://www.nxp.com/company/about-nxp/careers:CAREERS"}
+  - {name: ServiceNow, countries: [NL], slug: ServiceNow}
+  - {name: Bosch, countries: [NL, TR], slug: BoschGroup}
+  - {name: Prosus, countries: [NL], careers_url: "https://www.prosus.com/careers"}
+  - {name: Wolters Kluwer, countries: [NL], careers_url: "https://www.wolterskluwer.com/en/careers"}
+  - {name: Ohpen, countries: [NL], careers_url: "https://www.ohpen.com/careers"}
+  - {name: Mendix, countries: [NL], careers_url: "https://www.mendix.com/careers/"}
+  - {name: Bynder, countries: [NL], careers_url: "https://www.bynder.com/en/careers/"}
+  - {name: Sendcloud, countries: [NL], careers_url: "https://www.sendcloud.com/careers/"}
+  - {name: Channable, countries: [NL], careers_url: "https://www.channable.com/careers"}
+  - {name: Exact, countries: [NL], careers_url: "https://www.exact.com/careers"}
+  - {name: Vinted, countries: [NL], slug: vinted}
+  - {name: Uber, countries: [NL], careers_url: "https://www.uber.com/global/en/careers/"}
+  - {name: Signify, countries: [NL], careers_url: "https://www.careers.signify.com/global/en"}
+  - {name: Heineken, countries: [NL], careers_url: "https://careers.theheinekencompany.com/"}
+  - {name: Unilever, countries: [NL, TR], careers_url: "https://careers.unilever.com/"}
+  - {name: Aidence, countries: [NL], careers_url: "https://www.aidence.com/careers/"}
+  - {name: Lightspeed, countries: [NL], slug: lightspeedhq}
+  - {name: GoDaddy, countries: [NL]}
+  - {name: Cognite, countries: [NL]}
+  # --- Turkey ----------------------------------------------------------------
+  - {name: Trendyol, countries: [TR], careers_url: "https://careers.trendyol.com/"}
+  - {name: Getir, countries: [TR], careers_url: "https://getir.com/careers/", slug: getir}
+  - {name: Hepsiburada, countries: [TR], careers_url: "https://kariyer.hepsiburada.com/"}
+  - {name: Insider, countries: [TR], slug: useinsider}
+  - {name: Dream Games, countries: [TR], careers_url: "https://dreamgames.com/careers/"}
+  - {name: Peak, countries: [TR], careers_url: "https://peak.com/careers/", slug: peakgames}
+  - {name: Papara, countries: [TR], careers_url: "https://www.papara.com/en/career"}
+  - {name: Udemy, countries: [TR], slug: udemy}
+  - {name: Picus Security, countries: [TR], careers_url: "https://www.picussecurity.com/careers"}
+  - {name: Codeway, countries: [TR], careers_url: "https://codeway.co/careers"}
+  - {name: Spyke Games, countries: [TR], careers_url: "https://www.spyke.com/careers"}
+  - {name: Agave Games, countries: [TR], careers_url: "https://agavegames.com/careers"}
+  - {name: Good Job Games, countries: [TR], careers_url: "https://goodjobgames.com/careers/"}
+  - {name: Paribu, countries: [TR], careers_url: "https://www.paribu.com/careers"}
+  - {name: BtcTurk, countries: [TR], careers_url: "https://kariyer.btcturk.com/"}
+  - {name: Colendi, countries: [TR], careers_url: "https://www.colendi.com/en/careers"}
+  - {name: Midas, countries: [TR], careers_url: "https://www.getmidas.com/careers/"}
+  - {name: iyzico, countries: [TR], careers_url: "https://www.iyzico.com/en/careers"}
+  - {name: Commencis, countries: [TR], careers_url: "https://www.commencis.com/careers/"}
+  - {name: Etiya, countries: [TR], careers_url: "https://www.etiya.com/careers"}
+  - {name: Delivery Hero, countries: [TR], careers_url: "https://careers.deliveryhero.com/", slug: DeliveryHero}
+  - {name: Ace Games, countries: [TR]}
+  - {name: Bigger Games, countries: [TR]}
+  - {name: Loop Games, countries: [TR]}
+  - {name: Fintables, countries: [TR]}
+  - {name: Param, countries: [TR], careers_url: "https://param.com.tr/kariyer"}
+  - {name: Turkcell, countries: [TR], careers_url: "https://www.turkcell.com.tr/tr/hakkimizda/kariyer"}
+  - {name: Garanti BBVA Teknoloji, countries: [TR], careers_url: "https://www.garantibbvateknoloji.com.tr/kariyer"}

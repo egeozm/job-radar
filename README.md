@@ -1,0 +1,125 @@
+# Job Radar
+
+Twice a day, Job Radar looks for new **junior AI/ML, data science/analyst and software jobs** in the **Netherlands** and **Turkey**. It scores each one against your CV with Claude, writes a tailored cover letter for the best matches, and sends everything to you on **Telegram** with a **⚡ Quick apply** button.
+
+| | Netherlands | Turkey |
+|---|---|---|
+| Posting language | English only (Dutch postings and "Dutch required" are dropped) | English or Turkish |
+| Level | Internship or junior | Junior only |
+| Experience asked | ≤ 2 years | ≤ 2 years |
+| Cover letter | English | Same language as the posting |
+
+## What arrives on Telegram
+
+- **Top match (score ≥ 75):** one card per job, followed by the letter text and the PDF.
+  - The card shows the score and its breakdown, why the job fits, matched and missing skills, red flags, posting age, source, an IND-sponsor badge for NL jobs, and 3 CV tips.
+  - The letter text comes as its own message, so long-press → Copy gives you just the letter.
+  - Buttons: **⚡ Quick apply** · ✅ Applied · 👍 · 👎
+- **Good matches (60–74):** one list. Each row has ⚡ Apply, ✍️ Letter (the letter arrives on the next run) and 👎.
+- **Summary:** jobs fetched per source, what was sent, source problems, and Claude spend for the run and the month.
+
+**⚡ Quick apply** opens the application form directly. It prefers the company's own form (Greenhouse, Lever, Ashby, SmartRecruiters, Recruitee, Workable, Workday), then the company site, then LinkedIn, then the job board. It never submits anything for you.
+
+Your 👍 / 👎 / ✅ taps are read at the start of the next run. They go into the scoring prompt as calibration, so the ranking learns your taste.
+
+## How it works
+
+```
+collect ─► dedupe ─► free filters ─► full text ─► pre-rank ─► Claude score ─► country gate ─► letters + PDF ─► Telegram
+```
+
+- **Sources**
+  - LinkedIn: guest search with LinkedIn's experience filter.
+  - Indeed and Glassdoor, through JobSpy.
+  - About 45 company career boards (`config/companies.yaml`).
+  - Optional, each needs a key: Adzuna (NL), Jooble (NL+TR), Google Jobs via SerpAPI, Kariyer.net via Apify.
+- **Free filters:**
+  - The country is resolved from cities and aliases.
+  - The title must match a role family, with excludes such as senior, medior, lead, manager, and in Turkey internships.
+  - The posting language is detected.
+  - Dutch-required and "N+ years" checks.
+  - Postings older than 14 days are dropped.
+- **Score:** Opus 5.5 rates four sub-scores, combined with weights:
+  - skills 40%
+  - level 25%
+  - role 20%
+  - logistics 15%
+
+  Then it is adjusted: −15 if you need sponsorship and the NL employer is not an IND recognised sponsor, +5 for a dream company, +3 if posted in the last 24h. Claude also extracts the facts used by the **country gate** (language, level, years, Dutch required), so nothing outside your rules is ever sent.
+- **Letters:** every claim about you must quote your CV, and code checks each quote. A letter with a claim that cannot be matched is regenerated once, then flagged ❗ on the card.
+
+## Setup (one time)
+
+```bash
+brew install uv
+cd job-radar && uv sync
+cp .env.example .env        # then fill in the keys (see below)
+```
+
+1. **Anthropic API key:** from console.anthropic.com, set `ANTHROPIC_API_KEY`. This is billed separately from a Claude subscription.
+2. **Telegram bot:**
+   - In Telegram, talk to **@BotFather**, send `/newbot` and set `TELEGRAM_BOT_TOKEN`.
+   - Send `/start` to your new bot, then run:
+     ```bash
+     uv run job-radar telegram-setup     # saves TELEGRAM_CHAT_ID and sends a test message
+     ```
+3. **Optional sources** (each is skipped without its key):
+   - **Adzuna:** developer.adzuna.com, gives `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`.
+   - **Jooble:** one key per country, from each country site's API page: `JOOBLE_KEY_NL`, `JOOBLE_KEY_TR`.
+   - **SerpAPI:** serpapi.com, `SERPAPI_KEY`. The free tier is about 250 searches a month; the tool uses at most 3 per run.
+   - **Apify:** apify.com, `APIFY_TOKEN`, for Kariyer.net. About $1.5 per 1,000 jobs, usually within the free credit.
+4. **Your profile:**
+   ```bash
+   uv run job-radar init --cv ~/path/to/your-cv.pdf
+   ```
+   Then open `profile/profile.yaml` and fill the **REVIEW** fields: NL sponsorship, preferred cities, internship availability, start date, and dream/avoid companies. Scoring and letters use only this file, so keep it truthful.
+5. **Check and try:**
+   ```bash
+   uv run job-radar doctor                   # every key and source: OK / FAIL / skipped
+   uv run job-radar run --dry-run --limit 10 # real fetch, ~10 Claude calls (< ~$0.30), prints instead of sending
+   uv run job-radar run                      # the real thing → Telegram
+   ```
+
+## Deploy (GitHub Actions, free)
+
+The private repo runs `.github/workflows/hunt.yml` at 06:37 and 16:37 UTC. That is 07:37 and 17:37 Amsterdam time in winter, an hour later in summer. The job database lives on the `state` branch, as a single commit that is force-pushed each run.
+
+```bash
+gh secret set -f .env                 # uploads your keys as repo secrets
+uv run job-radar sync-profile         # uploads profile.yaml as the PROFILE_YAML secret
+gh workflow run hunt                  # run once now; then it runs on schedule
+```
+
+After editing `profile/profile.yaml`, run `uv run job-radar sync-profile` again. A run takes about 5–10 minutes, roughly 300–600 of the 2,000 free private-repo minutes a month. Each run's PDFs are also kept as a workflow artifact for 7 days.
+
+## Configuration
+
+- **`config/settings.yaml`:** country rules, role titles (EN/TR), excluded titles, thresholds (top 75 / digest 60, 40 jobs scored and 8 letters per run), score weights, models and effort, the monthly budget, and sources on/off.
+- **`config/companies.yaml`:** employers whose own career boards are searched.
+  - Add one with `name` and `countries` (and ideally `careers_url`), then run `uv run job-radar discover-ats`.
+  - Add `dream: true` for a small bonus.
+- **Budget guard:** letters pause at 85% of `monthly_budget_usd` (default $40) and scoring at 100%. The Telegram summary tells you when that happens.
+
+## Commands
+
+| command | what it does |
+|---|---|
+| `job-radar init --cv FILE` | draft `profile/profile.yaml` from your CV |
+| `job-radar run [--dry-run] [--limit N] [--sources a,b] [--no-letters]` | one hunt |
+| `job-radar doctor` | check settings, profile, keys and every source |
+| `job-radar telegram-setup` | find your chat id, save it, send a test message |
+| `job-radar discover-ats [--seed] [--all]` | find each employer's job board |
+| `job-radar sync-profile` | upload your profile to GitHub secrets |
+| `job-radar stats` | funnel, recent runs, spend, your taps |
+
+## Cost
+
+- **Claude Opus 5.5:** about $0.012 per scored job and about $0.05 per letter. At about 40–60 new jobs a day and 5 letters, that is roughly **$20–30/month**. The guard caps it at $40.
+- **Everything else** stays within free tiers.
+
+## Caveats
+
+- **Scraping:** LinkedIn, Indeed and Glassdoor are scraped without login, so your accounts are not at risk. It is against their terms; volume is low and each source can be turned off in settings. Cloud IPs sometimes get rate-limited; that source is then skipped and reported in the summary.
+- **Kariyer.net:** it has no API and blocks plain scraping, so it is reached only through the optional Apify actor.
+- **Fallbacks:** Anthropic's server-side refusal fallback is enabled (`refusal_fallbacks: true`). If Claude declines a request, it is retried on a fallback model automatically.
+- **Your data:** your CV and profile are never committed. They live in `profile/` (git-ignored) and in the `PROFILE_YAML` secret.

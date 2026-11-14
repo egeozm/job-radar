@@ -1,0 +1,192 @@
+"""End to end: fake sources + fake Claude through filters, gate, letters, PDFs and notifications."""
+
+from __future__ import annotations
+
+import io
+import json
+
+import pytest
+import respx
+from rich.console import Console
+
+from job_radar import pipeline
+from job_radar.config import Secrets
+from job_radar.llm.schemas import Claim, CoverLetter, SubScores
+from job_radar.llm.scorer import Scorer
+from job_radar.llm.writer import LetterResult, LetterWriter
+from job_radar.models import ApplyLink, LinkKind
+from job_radar.sources.base import Source
+
+from .conftest import DUTCH_DESC, TURKISH_DESC, make_assessment, make_job
+
+
+class FakeSource(Source):
+    name = "fake"
+
+    def __init__(self, jobs):
+        super().__init__()
+        self._jobs = jobs
+
+    def check(self, ctx):
+        return None
+
+    async def fetch(self, ctx):
+        return list(self._jobs)
+
+
+def sample_jobs():
+    li_url = "https://www.linkedin.com/jobs/view/900000001/"
+    return [
+        make_job(source_id="a:1", title="Junior Machine Learning Engineer", company="Acme"),  # top
+        make_job(
+            source="linkedin",
+            source_id="900000001",
+            title="Junior Machine Learning Engineer",
+            company="Acme B.V.",
+            url=li_url,
+            apply_links=[ApplyLink(url=li_url, kind=LinkKind.LINKEDIN)],
+        ),  # dup
+        make_job(
+            source_id="a:2",
+            title="Junior Data Scientist",
+            company="Beta",
+            location="Utrecht",
+            description=DUTCH_DESC,
+        ),  # Dutch posting -> dropped
+        make_job(
+            source_id="a:3", title="Senior Data Scientist", company="Gamma"
+        ),  # senior -> dropped
+        make_job(
+            source_id="a:4",
+            title="Data Science Intern",
+            company="Delta",
+            location="İstanbul, Türkiye",
+        ),  # TR internship -> dropped
+        make_job(
+            source_id="a:5",
+            title="Yazılım Mühendisi",
+            company="Epsilon",
+            location="İstanbul, Türkiye",
+            description=TURKISH_DESC,
+        ),  # digest
+        make_job(
+            source_id="a:6", title="Junior Data Analyst", company="Zeta", location="Rotterdam"
+        ),  # gated
+    ]
+
+
+async def fake_assess(self, cand, now):
+    title = cand.job.title
+    if title.startswith("Junior Machine"):
+        return make_assessment()
+    if title.startswith("Yazılım"):
+        return make_assessment(
+            posting_language="tr", subscores=SubScores(skills=60, level=60, role=60, logistics=60)
+        )
+    return make_assessment(level="medior")
+
+
+async def fake_write(self, cand, a, now):
+    letter = CoverLetter(
+        language="en",
+        greeting=f"Dear Hiring Team at {cand.job.company},",
+        paragraphs=["I built things."],
+        closing="Kind regards,",
+        claims=[Claim(claim="x", cv_quote="automated SQL reporting pipelines")],
+        cv_tips=["Lead with the PyTorch project"],
+    )
+    return LetterResult(
+        letter,
+        f"Dear Hiring Team at {cand.job.company},\n\nI built things.\n\nKind regards,\nTest Candidate",
+        "en",
+        [],
+    )
+
+
+@pytest.fixture
+def patched(monkeypatch):
+    monkeypatch.setattr(pipeline, "build_sources", lambda: [FakeSource(sample_jobs())])
+
+    async def no_ind(*args, **kwargs):
+        return "skipped in tests"
+
+    async def no_fetch(*args, **kwargs):
+        return 0
+
+    monkeypatch.setattr(pipeline, "sync_ind_register", no_ind)
+    monkeypatch.setattr(pipeline, "fetch_full_texts", no_fetch)
+    monkeypatch.setattr(Scorer, "assess", fake_assess)
+    monkeypatch.setattr(LetterWriter, "write", fake_write)
+
+
+def _statuses(db):
+    return {
+        r["title"] + "@" + r["company"]: r["status"]
+        for r in db.conn.execute("SELECT title, company, status FROM jobs")
+    }
+
+
+async def test_dry_run_end_to_end(patched, settings, profile, db, tmp_path):
+    out = io.StringIO()
+    stats = await pipeline.run(
+        tmp_path,
+        settings,
+        profile,
+        Secrets(anthropic_api_key="test"),
+        [],
+        db,
+        dry_run=True,
+        console=Console(file=out, width=140),
+    )
+    assert (stats.top, stats.digest, stats.gated, stats.duplicates, stats.filtered) == (
+        1,
+        1,
+        1,
+        1,
+        3,
+    )
+    st = _statuses(db)
+    assert st["Junior Machine Learning Engineer@Acme"] == "top"
+    assert st["Junior Machine Learning Engineer@Acme B.V."] == "duplicate"
+    assert st["Yazılım Mühendisi@Epsilon"] == "digest"
+    assert st["Junior Data Analyst@Zeta"] == "gated"
+    assert (
+        st["Junior Data Scientist@Beta"]
+        == st["Senior Data Scientist@Gamma"]
+        == st["Data Science Intern@Delta"]
+        == "filtered"
+    )
+    text = out.getvalue()
+    assert "⚡ Quick apply → https://job-boards.greenhouse.io/acme/jobs/1" in text
+    assert "Dear Hiring Team at Acme" in text
+    assert list(tmp_path.glob("out/*/CoverLetter_Acme_JuniorMachineLearningEngineer.pdf"))
+
+
+@respx.mock
+async def test_telegram_run_sends_card_letter_pdf_digest_summary(
+    patched, settings, profile, db, tmp_path
+):
+    api = "https://api.telegram.org/botTOKEN"
+    respx.post(f"{api}/getUpdates").respond(json={"ok": True, "result": []})
+    send = respx.post(f"{api}/sendMessage").respond(json={"ok": True, "result": {"message_id": 1}})
+    doc = respx.post(f"{api}/sendDocument").respond(json={"ok": True, "result": {"message_id": 2}})
+    secrets = Secrets(anthropic_api_key="test", telegram_bot_token="TOKEN", telegram_chat_id="1001")
+
+    await pipeline.run(
+        tmp_path, settings, profile, secrets, [], db, console=Console(file=io.StringIO())
+    )
+    texts = [json.loads(c.request.content)["text"] for c in send.calls]
+    assert len(texts) == 4  # card, letter, digest, summary
+    # 0.40*85 + 0.25*90 + 0.20*90 + 0.15*80 = 86.5, +3 freshness = 89.5 -> 90
+    assert texts[0].startswith("🔥 <b>90</b>/100")
+    card_markup = json.loads(send.calls[0].request.content)["reply_markup"]["inline_keyboard"]
+    assert card_markup[0][0]["url"] == "https://job-boards.greenhouse.io/acme/jobs/1"
+    assert texts[1].startswith("Dear Hiring Team at Acme")
+    assert "Good matches" in texts[2] and "Job Radar" in texts[3]
+    assert doc.call_count == 1
+
+    # a second run finds nothing new and sends only the summary
+    await pipeline.run(
+        tmp_path, settings, profile, secrets, [], db, console=Console(file=io.StringIO())
+    )
+    assert send.call_count == 5 and doc.call_count == 1

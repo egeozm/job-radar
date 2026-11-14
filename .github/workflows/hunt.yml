@@ -1,0 +1,106 @@
+name: hunt
+
+on:
+  schedule:
+    # 06:37 and 16:37 UTC = 07:37 / 17:37 Amsterdam in winter (an hour later in summer).
+    # Odd minutes avoid GitHub's top-of-the-hour scheduling delays.
+    - cron: "37 6,16 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: print matches in the log instead of sending them"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # needed to save jobs.db on the `state` branch
+
+concurrency:
+  group: hunt
+  cancel-in-progress: false
+
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check configuration
+        id: config
+        env:
+          PROFILE_YAML: ${{ secrets.PROFILE_YAML }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          if [ -z "$PROFILE_YAML" ] || [ -z "$ANTHROPIC_API_KEY" ] || [ -z "$TELEGRAM_BOT_TOKEN" ]; then
+            echo "::notice::Not configured yet: add the secrets (see README → Deploy). Skipping this run."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ok == 'true'
+
+      - name: Restore state from the state branch
+        if: steps.config.outputs.ok == 'true'
+        run: |
+          mkdir -p data
+          if git fetch --depth=1 origin state 2>/dev/null; then
+            git show FETCH_HEAD:jobs.db > data/jobs.db
+            echo "Restored jobs.db ($(du -h data/jobs.db | cut -f1))"
+          else
+            echo "No state branch yet: first run."
+          fi
+
+      - name: Install fonts for the PDF letters
+        if: steps.config.outputs.ok == 'true'
+        run: sudo apt-get install -y --no-install-recommends fonts-dejavu-core > /dev/null
+
+      - uses: astral-sh/setup-uv@v6
+        if: steps.config.outputs.ok == 'true'
+        with:
+          enable-cache: true
+
+      - name: Install
+        if: steps.config.outputs.ok == 'true'
+        run: uv sync --frozen --no-dev
+
+      - name: Hunt
+        if: steps.config.outputs.ok == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+          JOOBLE_KEY_NL: ${{ secrets.JOOBLE_KEY_NL }}
+          JOOBLE_KEY_TR: ${{ secrets.JOOBLE_KEY_TR }}
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          PROFILE_YAML: ${{ secrets.PROFILE_YAML }}
+        run: uv run job-radar run ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      - name: Keep this run's cover letter PDFs (7 days)
+        if: always() && steps.config.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cover-letters-${{ github.run_id }}
+          path: out/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Save state to the state branch
+        if: always() && steps.config.outputs.ok == 'true' && !inputs.dry_run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f data/jobs.db ] || exit 0
+          tmp="$(mktemp -d)"
+          cp data/jobs.db "$tmp/"
+          cd "$tmp"
+          git init -q -b state
+          git config user.name "job-radar"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add jobs.db
+          git commit -q -m "state $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" state

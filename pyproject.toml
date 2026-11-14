@@ -1,0 +1,56 @@
+[project]
+name = "job-radar"
+version = "0.1.0"
+description = "Finds junior AI/ML, data and software jobs in the Netherlands and Turkey, scores them against your CV with Claude, writes cover letters and sends them to Telegram."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic",
+    "httpx",
+    "pydantic>=2.7",
+    "pyyaml>=6",
+    "typer>=0.12",
+    "rich>=13",
+    "python-jobspy",
+    "rapidfuzz>=3",
+    "langdetect>=1.0.9",
+    "pypdf>=4",
+    "fpdf2>=2.7",
+    "trafilatura>=1.8",
+    "selectolax>=0.3",
+    "python-dotenv>=1",
+]
+
+[project.scripts]
+job-radar = "job_radar.cli:app"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.23",
+    "respx>=0.21",
+    "ruff>=0.5",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/job_radar"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/job_radar/cli.py" = ["B008"]  # typer.Option defaults are the idiomatic typer style

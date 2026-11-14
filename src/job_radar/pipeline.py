@@ -1,0 +1,507 @@
+"""One run: collect → dedupe → filter → enrich → score → country gate → letters → notify → save state."""
+
+from __future__ import annotations
+
+import asyncio
+import html
+import re
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from rich.console import Console
+
+from .apply_links import best_apply_link
+from .config import Company, Profile, Secrets, Settings
+from .db import DB, DIGEST, DUPLICATE, FILTERED, GATED, LOW, QUEUED, TOP
+from .enrich import SponsorIndex, fetch_full_texts, sync_ind_register
+from .filters import Candidate, Rules, dedupe_batch, same_title
+from .http import make_client, short_error
+from .llm.client import BudgetExceeded, Claude, LLMRefusal
+from .llm.schemas import JobAssessment
+from .llm.scorer import Scorer
+from .llm.writer import LetterWriter
+from .models import Country, Job, utcnow
+from .notify.messages import (
+    Match,
+    card_html,
+    card_keyboard,
+    digest_html,
+    digest_keyboard,
+    summary_html,
+)
+from .notify.telegram import Telegram, ingest_feedback
+from .render import render_letter_pdf
+from .scoring import final_score, gate
+from .sources import TIMEOUTS, SourceContext, SourceResult, build_sources, run_source
+
+
+@dataclass
+class RunStats:
+    fetched: int = 0
+    new: int = 0
+    filtered: int = 0
+    duplicates: int = 0
+    passed: int = 0
+    scored: int = 0
+    gated: int = 0
+    top: int = 0
+    digest: int = 0
+    letters: int = 0
+    feedback: int = 0
+    cost: float = 0.0
+    problems: list[str] = field(default_factory=list)
+    drop_reasons: Counter = field(default_factory=Counter)
+    sources: list[SourceResult] = field(default_factory=list)
+
+    def drop(self, reason: str) -> None:
+        self.filtered += 1
+        self.drop_reasons[re.sub(r"'.*?'|\d+", "…", reason)] += 1
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "fetched": self.fetched,
+            "new": self.new,
+            "filtered": self.filtered,
+            "duplicates": self.duplicates,
+            "passed": self.passed,
+            "scored": self.scored,
+            "gated": self.gated,
+            "top": self.top,
+            "digest": self.digest,
+            "letters": self.letters,
+            "feedback": self.feedback,
+            "cost": round(self.cost, 4),
+            "problems": self.problems,
+            "drop_reasons": dict(self.drop_reasons.most_common(15)),
+            "sources": {
+                r.name: {
+                    "jobs": len(r.jobs),
+                    "error": r.error,
+                    "skipped": r.skipped,
+                    "warnings": r.warnings,
+                    "seconds": round(r.seconds, 1),
+                }
+                for r in self.sources
+            },
+        }
+
+
+# ---------------------------------------------------------------------------
+# Notifiers
+
+
+class TelegramNotifier:
+    def __init__(self, tg: Telegram, db: DB):
+        self.tg = tg
+        self.db = db
+
+    async def top(self, m: Match, now: datetime) -> None:
+        mid = await self.tg.send_message(card_html(m, now), buttons=card_keyboard(m))
+        self.db.record_notification(m.uid, "card", mid)
+        if m.letter_text:
+            await self.tg.send_message(m.letter_text, html=False, reply_to=mid)
+        if m.pdf_path:
+            await self.tg.send_document(
+                m.pdf_path, caption=f"📎 Cover letter · {m.cand.job.company}", reply_to=mid
+            )
+
+    async def digest(self, items: list[Match], now: datetime) -> None:
+        mid = await self.tg.send_message(digest_html(items, now), buttons=digest_keyboard(items))
+        for m in items:
+            self.db.record_notification(m.uid, "digest", mid)
+
+    async def summary(self, text: str) -> None:
+        await self.tg.send_message(text)
+
+
+def _plain(text: str) -> str:
+    return html.unescape(re.sub(r"</?[a-z][^>]*>", "", text))
+
+
+class ConsoleNotifier:
+    """Dry runs: print what would be sent; PDFs are written to out/."""
+
+    def __init__(self, console: Console):
+        self.console = console
+
+    async def top(self, m: Match, now: datetime) -> None:
+        self.console.rule(f"[bold]TOP MATCH {m.score}/100")
+        self.console.print(_plain(card_html(m, now)), markup=False, highlight=False)
+        link = best_apply_link(m.cand.job)
+        self.console.print(f"⚡ Quick apply → {link.url}  [{link.kind.value}]", markup=False)
+        if m.letter_text:
+            self.console.print(
+                "\n--- cover letter ---\n" + m.letter_text, markup=False, highlight=False
+            )
+        if m.pdf_path:
+            self.console.print(f"📎 {m.pdf_path}", markup=False)
+
+    async def digest(self, items: list[Match], now: datetime) -> None:
+        self.console.rule("[bold]GOOD MATCHES")
+        self.console.print(_plain(digest_html(items, now)), markup=False, highlight=False)
+        for i, m in enumerate(items, 1):
+            self.console.print(f"⚡ Apply {i} → {best_apply_link(m.cand.job).url}", markup=False)
+
+    async def summary(self, text: str) -> None:
+        self.console.rule("[bold]SUMMARY")
+        self.console.print(_plain(text), markup=False, highlight=False)
+
+
+# ---------------------------------------------------------------------------
+# Stages
+
+
+async def _collect(
+    ctx: SourceContext, only: set[str] | None, stats: RunStats
+) -> tuple[list, list[Job]]:
+    sources = [s for s in build_sources() if not only or s.name in only]
+    results = await asyncio.gather(
+        *(run_source(s, ctx, TIMEOUTS.get(s.name, 180)) for s in sources)
+    )
+    stats.sources = list(results)
+    jobs = [job for r in results for job in r.jobs]
+    stats.fetched = len(jobs)
+    return sources, jobs
+
+
+def _record(db: DB, cand: Candidate, status: str, reason: str | None = None) -> None:
+    db.insert_job(
+        cand.job,
+        status=status,
+        reason=reason,
+        title_norm=cand.title_norm,
+        company_norm=cand.company_norm,
+    )
+
+
+async def _filter_new(
+    jobs: list[Job],
+    sources: list,
+    ctx: SourceContext,
+    rules: Rules,
+    db: DB,
+    now: datetime,
+    stats: RunStats,
+) -> list[Candidate]:
+    seen: set[str] = set()
+    new: list[Job] = []
+    for job in jobs:
+        if job.uid in seen or db.has_job(job.uid):
+            continue
+        seen.add(job.uid)
+        new.append(job)
+    stats.new = len(new)
+
+    cands: list[Candidate] = []
+    for job in new:
+        cand = Candidate.of(job)
+        reason = rules.prefilter(cand, now)
+        if reason:
+            _record(db, cand, FILTERED, reason)
+            stats.drop(reason)
+        else:
+            cands.append(cand)
+
+    cands, dups = dedupe_batch(cands)
+    fresh: list[Candidate] = []
+    for cand in cands:
+        # Same job already handled in an earlier run? Only rows that passed the filters count: a copy
+        # that was filtered on another board (e.g. vague location) must not hide a good copy.
+        country = cand.job.country.value if cand.job.country else None
+        prior = [
+            r
+            for r in db.recent_company_titles(cand.company_norm, country)
+            if r["status"] in (QUEUED, LOW, GATED, DIGEST, TOP)
+            and same_title(r["title_norm"], cand.title_norm)
+        ]
+        if prior:
+            _record(db, cand, DUPLICATE, f"same job as {prior[0]['uid']}")
+            stats.duplicates += 1
+        else:
+            fresh.append(cand)
+    for dup, kept in dups:
+        _record(db, dup, DUPLICATE, f"same job as {kept.job.uid}")
+        stats.duplicates += 1
+    db.commit()
+
+    # Details only for survivors (LinkedIn pages, SmartRecruiters/Workday postings), then full text for snippets.
+    for source in sources:
+        mine = [c.job for c in fresh if c.job.source in source.detail_sources]
+        if mine:
+            try:
+                await asyncio.wait_for(source.fetch_details(ctx, mine), 300)
+            except Exception as exc:  # keep going with whatever we have
+                stats.problems.append(f"{source.name} details: {short_error(exc)}")
+    await fetch_full_texts(
+        ctx.http, [c.job for c in fresh], limit=ctx.settings.thresholds.max_detail_fetches
+    )
+
+    kept: list[Candidate] = []
+    for cand in fresh:
+        reason = rules.content_filter(cand)
+        if reason:
+            _record(db, cand, FILTERED, reason)
+            stats.drop(reason)
+        else:
+            _record(db, cand, QUEUED)
+            kept.append(cand)
+    stats.passed = len(kept)
+    db.commit()
+    return kept
+
+
+async def _score(
+    pool: list[Candidate],
+    scorer: Scorer,
+    settings: Settings,
+    profile: Profile,
+    db: DB,
+    now: datetime,
+    stats: RunStats,
+) -> list[Match]:
+    matches: list[Match] = []
+
+    async def one(cand: Candidate) -> None:
+        try:
+            a = await scorer.assess(cand, now)
+        except BudgetExceeded:
+            if "budget" not in " ".join(stats.problems):
+                stats.problems.append(
+                    "monthly Claude budget reached: scoring paused, jobs stay queued"
+                )
+            return
+        except LLMRefusal:
+            db.update_job(cand.job.uid, status=FILTERED, reason="Claude declined to assess")
+            return
+        except Exception as exc:
+            db.bump_attempts(cand.job.uid)
+            stats.problems.append(f"scoring {cand.job.company}: {short_error(exc)}")
+            return
+        stats.scored += 1
+        reason = gate(a, cand, settings)
+        score, notes = final_score(a, cand, settings, profile, now)
+        db.save_score(cand.job.uid, settings.llm.score_model, score, a.model_dump())
+        if reason:
+            stats.gated += 1
+            db.update_job(cand.job.uid, status=GATED, reason=reason)
+            return
+        status = (
+            TOP
+            if score >= settings.thresholds.top
+            else DIGEST
+            if score >= settings.thresholds.digest
+            else LOW
+        )
+        db.update_job(cand.job.uid, status=status if status == LOW else QUEUED, reason=None)
+        if status != LOW:
+            matches.append(Match(cand, a, score, notes))
+
+    await asyncio.gather(*(one(c) for c in pool))
+    db.commit()
+    return sorted(matches, key=lambda m: m.score, reverse=True)
+
+
+async def _write_letters(
+    targets: list[Match],
+    writer: LetterWriter,
+    profile: Profile,
+    out_dir: Path,
+    now: datetime,
+    db: DB,
+    stats: RunStats,
+) -> None:
+    async def one(m: Match) -> None:
+        try:
+            result = await writer.write(m.cand, m.assessment, now)
+        except BudgetExceeded:
+            if "letters paused" not in " ".join(stats.problems):
+                stats.problems.append("letters paused: 85% of the monthly Claude budget used")
+            return
+        except Exception as exc:
+            stats.problems.append(f"letter {m.cand.job.company}: {short_error(exc)}")
+            return
+        m.letter_text, m.letter_tips, m.letter_flagged = (
+            result.text,
+            result.letter.cv_tips,
+            result.flagged,
+        )
+        db.save_letter(
+            m.uid,
+            result.language,
+            result.text,
+            result.letter.cv_tips,
+            result.flagged,
+            writer.settings.llm.letter_model,
+        )
+        try:
+            m.pdf_path = await asyncio.to_thread(
+                render_letter_pdf, result.text, profile, m.cand.job, out_dir, result.language
+            )
+        except Exception as exc:
+            stats.problems.append(f"PDF {m.cand.job.company}: {short_error(exc)}")
+        stats.letters += 1
+
+    await asyncio.gather(*(one(m) for m in targets))
+    db.commit()
+
+
+def _requested_letters(db: DB, rules: Rules, index: SponsorIndex, now: datetime) -> list[Match]:
+    """Jobs where you tapped ✍️ Letter: rebuild them from the DB so a letter can be written."""
+    out = []
+    for uid in db.pending_letter_requests()[:10]:
+        job, scored = db.get_job(uid), db.get_score(uid)
+        if not job or not scored or db.get_letter(uid):
+            continue
+        cand = Candidate.of(job)
+        rules.prefilter(cand, now)  # restores role family / dream flag
+        cand.ind_sponsor = index.is_sponsor(job.company) if job.country == Country.NL else None
+        out.append(
+            Match(
+                cand, JobAssessment.model_validate(scored[1]), scored[0], ["✍️ letter you asked for"]
+            )
+        )
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Entry point
+
+
+async def run(
+    root: Path,
+    settings: Settings,
+    profile: Profile,
+    secrets: Secrets,
+    companies: list[Company],
+    db: DB,
+    *,
+    dry_run: bool = False,
+    limit: int | None = None,
+    only_sources: set[str] | None = None,
+    letters: bool = True,
+    console: Console | None = None,
+) -> RunStats:
+    console = console or Console()
+    now = utcnow()
+    stats = RunStats()
+    run_id = db.start_run(dry_run)
+    last = db.last_success_started_at()
+    since = (
+        last - timedelta(hours=settings.lookback_margin_hours)
+        if last
+        else now - timedelta(hours=settings.first_run_lookback_hours)
+    )
+    claude = Claude(settings.llm, db, secrets.anthropic_api_key)
+    out_dir = (
+        root / "out" / now.astimezone(ZoneInfo(settings.notify.timezone)).strftime("%Y-%m-%d_%H%M")
+    )
+    ok = False
+    try:
+        async with make_client() as http:
+            if dry_run:
+                notifier: TelegramNotifier | ConsoleNotifier = ConsoleNotifier(console)
+            else:
+                if not (secrets.telegram_bot_token and secrets.telegram_chat_id):
+                    raise RuntimeError(
+                        "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID missing (or use --dry-run)"
+                    )
+                tg = Telegram(http, secrets.telegram_bot_token, secrets.telegram_chat_id)
+                notifier = TelegramNotifier(tg, db)
+                try:
+                    stats.feedback = await ingest_feedback(tg, db)
+                except Exception as exc:
+                    stats.problems.append(f"reading Telegram taps: {short_error(exc)}")
+
+            console.log(f"Collecting jobs posted since {since:%Y-%m-%d %H:%M} UTC …")
+            ctx = SourceContext(settings, secrets, http, since, now, companies, db)
+            sources, jobs = await _collect(ctx, only_sources, stats)
+            for r in stats.sources:
+                state = r.skipped and f"skipped ({r.skipped})" or r.error or f"{len(r.jobs)} jobs"
+                console.log(f"  {r.name:14} {state}  {'; '.join(r.warnings[:2])}")
+
+            rules = Rules(settings, profile)
+            kept = await _filter_new(jobs, sources, ctx, rules, db, now, stats)
+            console.log(
+                f"New {stats.new} · filtered {stats.filtered} · duplicates {stats.duplicates} · passed {stats.passed}"
+            )
+
+            ind_status = await sync_ind_register(http, db, now)
+            index = SponsorIndex(db.ind_norms())
+            if not index:
+                stats.problems.append(f"IND register unavailable ({ind_status})")
+
+            kept_uids = {c.job.uid for c in kept}
+            pool = kept + [
+                Candidate.of(j)
+                for j in db.queued_jobs(settings.thresholds.max_age_days)
+                if j.uid not in kept_uids
+            ]
+            for cand in pool:
+                if cand.role_family is None:
+                    rules.prefilter(cand, now)  # restores role family / dream flag for queued jobs
+                if cand.job.country == Country.NL:
+                    cand.ind_sponsor = index.is_sponsor(cand.job.company)
+                rules.prerank(cand, now)
+            pool.sort(key=lambda c: c.prerank, reverse=True)
+            cap = (
+                settings.thresholds.max_scored_per_run
+                if limit is None
+                else min(limit, settings.thresholds.max_scored_per_run)
+            )
+
+            matches: list[Match] = []
+            if pool and cap > 0:
+                if not secrets.anthropic_api_key:
+                    raise RuntimeError("ANTHROPIC_API_KEY missing")
+                scorer = Scorer(claude, settings, profile, db.feedback_examples())
+                console.log(
+                    f"Scoring {min(cap, len(pool))} of {len(pool)} candidates with {settings.llm.score_model} …"
+                )
+                matches = await _score(pool[:cap], scorer, settings, profile, db, now, stats)
+
+            tops = [m for m in matches if m.score >= settings.thresholds.top]
+            all_goods = [m for m in matches if m.score < settings.thresholds.top]
+            goods = all_goods[: settings.notify.max_digest_items]
+            for m in all_goods[settings.notify.max_digest_items :]:
+                db.update_job(m.uid, status=LOW, reason="digest list was full")
+            requested = _requested_letters(db, rules, index, now) if not dry_run else []
+            if letters and (tops or requested):
+                writer = LetterWriter(claude, settings, profile)
+                n = (
+                    settings.thresholds.max_letters_per_run
+                    if limit is None
+                    else min(limit, settings.thresholds.max_letters_per_run)
+                )
+                console.log(f"Writing {min(n, len(tops)) + len(requested)} cover letters …")
+                await _write_letters(tops[:n] + requested, writer, profile, out_dir, now, db, stats)
+                db.mark_letter_requests_done([m.uid for m in requested])
+
+            for m in tops + requested:
+                await notifier.top(m, now)
+                db.update_job(m.uid, status=TOP)
+            stats.top = len(tops)
+            if goods:
+                await notifier.digest(goods, now)
+                for m in goods:
+                    db.update_job(m.uid, status=DIGEST)
+            stats.digest = len(goods)
+            db.commit()
+
+            stats.cost = claude.run_cost
+            if settings.notify.summary == "always" or tops or goods or stats.problems:
+                local = datetime.now(ZoneInfo(settings.notify.timezone)).strftime("%a %d %b, %H:%M")
+                await notifier.summary(
+                    summary_html(
+                        stats, local, claude.month_spend(), settings.llm.monthly_budget_usd
+                    )
+                )
+        ok = True
+    finally:
+        stats.cost = claude.run_cost
+        db.prune(settings.prune_after_days)
+        db.finish_run(run_id, ok, stats.to_dict(), stats.cost)
+    return stats
