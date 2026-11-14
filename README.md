@@ -11,11 +11,11 @@ Twice a day, Job Radar looks for new **junior AI/ML, data science/analyst and so
 
 ## What arrives on Telegram
 
-- **Top match (score ≥ 75):** one card per job, followed by the letter text and the PDF.
+- **Top match (score ≥ 72):** one card per job, followed by the letter text and the PDF.
   - The card shows the score and its breakdown, why the job fits, matched and missing skills, red flags, posting age, source, an IND-sponsor badge for NL jobs, and 3 CV tips.
   - The letter text comes as its own message, so long-press → Copy gives you just the letter.
   - Buttons: **⚡ Quick apply** · ✅ Applied · 👍 · 👎
-- **Good matches (60–74):** one list. Each row has ⚡ Apply, ✍️ Letter (the letter arrives on the next run) and 👎.
+- **Good matches (55–71):** one list. Each row has ⚡ Apply, ✍️ Letter (the letter arrives on the next run) and 👎.
 - **Summary:** jobs fetched per source, what was sent, source problems, and Claude spend for the run and the month.
 
 **⚡ Quick apply** opens the application form directly. It prefers the company's own form (Greenhouse, Lever, Ashby, SmartRecruiters, Recruitee, Workable, Workday), then the company site, then LinkedIn, then the job board. It never submits anything for you.
@@ -39,7 +39,7 @@ collect ─► dedupe ─► free filters ─► full text ─► pre-rank ─�
   - The posting language is detected.
   - Dutch-required and "N+ years" checks.
   - Postings older than 14 days are dropped.
-- **Score:** Opus 5.5 rates four sub-scores, combined with weights:
+- **Score:** Haiku 5.5 (effort medium) rates four sub-scores, combined with weights:
   - skills 40%
   - level 25%
   - role 20%
@@ -94,7 +94,7 @@ After editing `profile/profile.yaml`, run `uv run job-radar sync-profile` again.
 
 ## Configuration
 
-- **`config/settings.yaml`:** country rules, role titles (EN/TR), excluded titles, thresholds (top 75 / digest 60, 40 jobs scored and 8 letters per run), score weights, models and effort, the monthly budget, and sources on/off.
+- **`config/settings.yaml`:** country rules, role titles (EN/TR), excluded titles, thresholds (top 72 / digest 55, 40 jobs scored and 8 letters per run), score weights, models and effort, the monthly budget, and sources on/off.
 - **`config/companies.yaml`:** employers whose own career boards are searched.
   - Add one with `name` and `countries` (and ideally `careers_url`), then run `uv run job-radar discover-ats`.
   - Add `dream: true` for a small bonus.
@@ -114,12 +114,16 @@ After editing `profile/profile.yaml`, run `uv run job-radar sync-profile` again.
 
 ## Cost
 
-- **Claude Opus 5.5:** about $0.012 per scored job and about $0.05 per letter. At about 40–60 new jobs a day and 5 letters, that is roughly **$20–30/month**. The guard caps it at $40.
+- **Scoring with Claude Haiku 5.5:** under $0.001 per job, so about $1 a month.
+- **Letters with Claude Opus 5.5:** about $0.10 each. At 4–6 letters a day that is roughly **$12–18/month**.
+- **Budget guard:** caps the total at $40 a month.
 - **Everything else** stays within free tiers.
+
+Opus scoring is more generous and nuanced, at about $0.03 per job. To switch back, set `score_model: claude-opus-5-5` and restore the thresholds to 75/60.
 
 ## Caveats
 
 - **Scraping:** LinkedIn, Indeed and Glassdoor are scraped without login, so your accounts are not at risk. It is against their terms; volume is low and each source can be turned off in settings. Cloud IPs sometimes get rate-limited; that source is then skipped and reported in the summary.
 - **Kariyer.net:** it has no API and blocks plain scraping, so it is reached only through the optional Apify actor.
-- **Fallbacks:** Anthropic's server-side refusal fallback is enabled (`refusal_fallbacks: true`). If Claude declines a request, it is retried on a fallback model automatically.
+- **Fallbacks:** Anthropic's server-side refusal fallback is enabled for the letter model (Opus). If Claude declines, the request is retried on a fallback model. Haiku has no server-side fallback.
 - **Your data:** your CV and profile are never committed. They live in `profile/` (git-ignored) and in the `PROFILE_YAML` secret.

@@ -89,7 +89,8 @@ class Claude:
             "output_config": {"effort": effort},
         }
         async with self.sem:
-            if self.settings.refusal_fallbacks:
+            # Server-side refusal fallbacks exist for Opus/Sonnet/Fable models, not Haiku.
+            if self.settings.refusal_fallbacks and not model.startswith("claude-haiku"):
                 resp = await self.client.beta.messages.parse(
                     **kwargs, betas=[FALLBACK_BETA], fallbacks="default"
                 )

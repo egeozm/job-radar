@@ -87,8 +87,8 @@ exclude_title_patterns:
   - '\b(sales\w*|account (executive|manager)|business develop\w*|recruit\w*|marketing|teacher|ogretmen|nurse|driver|warehouse|technician)\b'
 
 thresholds:
-  top: 75                   # card + cover letter + PDF
-  digest: 60                # compact list with ⚡ Apply / ✍️ Letter buttons
+  top: 72                   # card + cover letter + PDF (calibrated for Haiku scoring)
+  digest: 55                # compact list with ⚡ Apply / ✍️ Letter buttons
   max_scored_per_run: 40    # jobs sent to Claude per run (best pre-ranked first)
   max_letters_per_run: 8
   max_age_days: 14
@@ -105,8 +105,8 @@ weights:                    # sub-score weights (sum to 1) and adjustments
   fresh_hours: 24
 
 llm:
-  score_model: claude-opus-5-5
-  score_effort: low
+  score_model: claude-haiku-5-5   # ~30x cheaper than Opus for scoring
+  score_effort: medium
   letter_model: claude-opus-5-5
   letter_effort: medium      # raise to "high" for even more polished letters
   monthly_budget_usd: 40
