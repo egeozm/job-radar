@@ -372,3 +372,26 @@ async def test_quota_sources_can_run_less_often(settings, db):
     assert soon.skipped and "runs every 11h" in soon.skipped
     later = await run_source(Paid(), ctx(NOW + timedelta(hours=12)), 10)
     assert later.skipped is None
+
+
+@respx.mock
+async def test_linkedin_graduate_search_params(settings, monkeypatch):
+    """NL runs an internship search and a separate entry-level search that requires a graduate word."""
+    from job_radar.sources import linkedin
+
+    async def no_sleep(_):
+        return None
+
+    monkeypatch.setattr(linkedin.asyncio, "sleep", no_sleep)
+    route = respx.get(url__startswith=linkedin.SEARCH_URL).respond(text="")
+    async with httpx.AsyncClient() as http:
+        await linkedin.LinkedInSource().fetch(_ctx(settings, http))
+    nl = [
+        dict(c.request.url.params)
+        for c in route.calls
+        if c.request.url.params["location"] == "Netherlands"
+    ]
+    assert {p["f_E"] for p in nl} == {"1", "2"}
+    graduate = [p for p in nl if p["f_E"] == "2"]
+    assert graduate and all(p["keywords"].startswith("(graduate OR traineeship") for p in graduate)
+    assert all("AND (" in p["keywords"] for p in graduate)

@@ -99,6 +99,9 @@ class LinkedInSource(Source):
             searches = rules.linkedin_searches or [LinkedInSearch(location=rules.linkedin_location)]
             for role, search in product(ctx.settings.roles, searches):
                 keywords = or_query(search_terms(role, country))
+                if search.require:
+                    keywords = f"({search.require}) AND ({keywords})"
+                levels = search.experience_levels or rules.linkedin_experience_levels
                 for page in range(pages):
                     if self.out_of_time(margin=30):
                         self.warn("stopped early to stay within the time budget")
@@ -106,7 +109,7 @@ class LinkedInSource(Source):
                     params = {
                         "keywords": keywords,
                         "location": search.location,
-                        "f_E": ",".join(str(x) for x in rules.linkedin_experience_levels),
+                        "f_E": ",".join(str(x) for x in levels),
                         "f_TPR": f"r{seconds}",
                         "sortBy": "DD",
                         "start": page * 25,

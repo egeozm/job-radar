@@ -5,7 +5,7 @@ Four times a day, Job Radar looks for new **AI/ML, data science/analyst and soft
 | | Netherlands | Turkey |
 |---|---|---|
 | Posting language | English only (Dutch postings and "Dutch required" are dropped) | English or Turkish |
-| Level | Internships only (incl. graduation/thesis internships) | Junior only |
+| Level | Internships (incl. graduation/thesis) and graduate roles (graduate, new grad, traineeship) | Junior only |
 | Location | Anywhere in NL | On-site/hybrid only in İzmir; elsewhere fully remote only |
 | Experience asked | ≤ 2 years | ≤ 2 years |
 | Cover letter | English | Same language as the posting |

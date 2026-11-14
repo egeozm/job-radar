@@ -33,6 +33,8 @@ def project_root() -> Path:
 class LinkedInSearch(BaseModel):
     location: str
     remote_only: bool = False  # LinkedIn's "Remote" workplace filter (f_WT=2)
+    experience_levels: list[int] | None = None  # default: the country's linkedin_experience_levels
+    require: str = ""  # boolean words ANDed with the role keywords, e.g. 'graduate OR trainee'
 
 
 class CountryRules(BaseModel):

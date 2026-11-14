@@ -58,8 +58,11 @@ def test_resolve_country(settings, profile, location, expected):
         ("Machine Learning Intern", "Amsterdam", {}, None),
         ("Graduation Internship - Data Science", "Delft", {}, None),
         ("Afstudeerstage Machine Learning", "Eindhoven", {}, None),
-        ("Junior Machine Learning Engineer", "Amsterdam", {}, "NL: internships only"),
-        ("Graduate Data Scientist", "Utrecht", {}, "NL: internships only"),
+        ("Junior Machine Learning Engineer", "Amsterdam", {}, "not an internship or graduate"),
+        ("Machine Learning Engineer", "Amsterdam", {}, "not an internship or graduate"),
+        ("Graduate Data Scientist", "Utrecht", {}, None),
+        ("Software Engineer - New Grad (2027 Start)", "Amsterdam", {}, None),
+        ("Data Science Traineeship", "Utrecht", {}, None),
         ("Yazılım Mühendisi", "Ankara", {}, None),  # city is checked once the text is in
         ("Senior Data Scientist", "Amsterdam", {}, "title excluded"),
         ("Medior Data Scientist", "Utrecht", {}, "title excluded"),

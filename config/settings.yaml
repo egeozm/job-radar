@@ -4,22 +4,28 @@
 countries:
   NL:
     languages: [en]                 # keep English postings only
-    levels: [intern]                # internships only (Claude's assessment)
+    levels: [intern, junior]        # internships and graduate roles (Claude's assessment)
     max_years: 2                    # drop postings asking for more years of experience
     dutch_required_ok: false        # drop English postings that require Dutch
     letter_language: en             # cover letters always in English
     exclude_title_patterns: []
-    # The title must say it's an internship (incl. graduation/thesis internships).
+    # The title must say it's an internship (incl. graduation/thesis internships) or a graduate role
+    # (graduate, new grad, traineeship: Dutch graduate programmes are called traineeships).
     title_must_match:
       - '\b(intern|interns|internship|internships|stage|stagiair\w*|afstudeer\w*|thesis|graduation (project|assignment|internship))\b'
-    title_must_match_reason: "not an internship (NL: internships only)"
-    level_terms: [intern, internship, "graduation internship", "thesis internship"]
+      - '\b(graduates?|new grads?|trainee|trainees|traineeships?)\b'
+    title_must_match_reason: "not an internship or graduate role (NL)"
+    level_terms: [intern, internship, "graduation internship", "thesis internship", graduate, traineeship]
     linkedin_location: Netherlands
     linkedin_experience_levels: [1]      # 1 = Internship
+    linkedin_searches:
+      - {location: Netherlands}
+      # Graduate roles: Entry level (2), with a graduate word required in the search.
+      - {location: Netherlands, experience_levels: [2], require: 'graduate OR traineeship OR trainee OR "new grad"'}
     indeed_country: netherlands
     google_location: Netherlands
     google_gl: nl
-    google_level_query: "(internship OR intern)"
+    google_level_query: "(internship OR intern OR graduate OR traineeship)"
     jooble_location: Nederland
     adzuna_country: nl
     country_aliases: [netherlands, nederland, holland, "the netherlands", nl]
@@ -137,7 +143,7 @@ sources:
   glassdoor: {enabled: false, results_per_query: 30}
   adzuna: {enabled: true, results_per_query: 50}
   # Keys are per country site: request one at nl.jooble.org/api/about and one at tr.jooble.org/api/about.
-  # Free plan: 100 requests/day per key. Each search = 1 request, × 4 runs a day (NL 9 → 36, TR 20 → 80).
+  # Free plan: 100 requests/day per key. Each search = 1 request, × 4 runs a day (NL 13 → 52, TR 20 → 80).
   jooble:
     enabled: true
     results_per_query: 50
@@ -155,6 +161,10 @@ sources:
         - afstudeerstage software
         - data analyst intern
         - thesis machine learning
+        - graduate software engineer
+        - graduate AI
+        - traineeship data
+        - traineeship IT
   # Off: Google for Jobs returns nothing for the Netherlands and SerpAPI doesn't support Turkey (tested Nov 2026).
   google_jobs: {enabled: false, max_searches_per_run: 2, reserve: 10}
   kariyer_apify:

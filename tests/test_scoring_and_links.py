@@ -70,7 +70,7 @@ def test_final_score_weights_and_adjustments(settings, profile):
     ("location", "assessment", "reason"),
     [
         ("Amsterdam", {}, None),
-        ("Amsterdam", {"level": "junior"}, "level 'junior'"),
+        ("Amsterdam", {"level": "junior"}, None),  # graduate roles (title gate requires the word)
         ("Izmir", {"level": "intern"}, "level 'intern'"),
         ("Izmir", {"level": "junior", "posting_language": "tr"}, None),
         ("Istanbul", {"level": "junior"}, "hybrid in Istanbul"),
