@@ -285,7 +285,7 @@ async def test_api_sources(settings):
             ]
         }
     )
-    respx.post(url__regex=r"https://jooble\.org/api/.*").respond(
+    respx.post(url__regex=r"https://tr\.jooble\.org/api/.*").respond(
         json={
             "jobs": [
                 {

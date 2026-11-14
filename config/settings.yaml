@@ -136,7 +136,8 @@ sources:
   indeed: {enabled: true, results_per_query: 40}
   glassdoor: {enabled: false, results_per_query: 30}
   adzuna: {enabled: true, results_per_query: 50}
-  jooble: {enabled: true, results_per_query: 50, hosts: {NL: jooble.org, TR: jooble.org}}
+  # Keys are per country site: request one at nl.jooble.org/api/about and one at tr.jooble.org/api/about.
+  jooble: {enabled: true, results_per_query: 50, hosts: {NL: nl.jooble.org, TR: tr.jooble.org}}
   # Off: Google for Jobs returns nothing for the Netherlands and SerpAPI doesn't support Turkey (tested Nov 2026).
   google_jobs: {enabled: false, max_searches_per_run: 2, reserve: 10}
   kariyer_apify:

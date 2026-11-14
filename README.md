@@ -67,7 +67,7 @@ cp .env.example .env        # then fill in the keys (see below)
      ```
 3. **Optional sources** (each is skipped without its key):
    - **Adzuna:** developer.adzuna.com, gives `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`.
-   - **Jooble:** one key per country, from each country site's API page: `JOOBLE_KEY_NL`, `JOOBLE_KEY_TR`.
+   - **Jooble:** one key per country site: request `JOOBLE_KEY_NL` at nl.jooble.org/api/about and `JOOBLE_KEY_TR` at tr.jooble.org/api/about. A key from jooble.org only covers the US/global index.
    - **SerpAPI:** serpapi.com, `SERPAPI_KEY`. Off by default: Google for Jobs returns nothing for the Netherlands and SerpAPI doesn't support Turkey.
    - **Apify:** apify.com, `APIFY_TOKEN`, for Kariyer.net. About $1.5 per 1,000 jobs, usually within the free credit.
 4. **Your profile:**
