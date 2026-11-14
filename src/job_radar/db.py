@@ -156,7 +156,8 @@ class DB:
                 _iso(now or utcnow()),
                 status,
                 reason,
-                job.model_dump_json(),
+                # filtered/duplicate jobs only need their id + title for dedupe, not the full text
+                None if status in (FILTERED, DUPLICATE) else job.model_dump_json(),
             ),
         )
 
