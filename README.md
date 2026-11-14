@@ -33,7 +33,7 @@ collect ─► dedupe ─► free filters ─► full text ─► pre-rank ─�
   - LinkedIn: guest search with LinkedIn's experience filter.
   - Indeed and Glassdoor, through JobSpy.
   - About 45 company career boards (`config/companies.yaml`).
-  - Optional, each needs a key: Adzuna (NL), Jooble (NL+TR), Google Jobs via SerpAPI, Kariyer.net via Apify.
+  - Optional, each needs a key: Adzuna (NL), Jooble (NL+TR), Kariyer.net via Apify. (Google Jobs via SerpAPI is built in but off: it has no NL or Turkey results.)
 - **Free filters:**
   - The country is resolved from cities and aliases.
   - The title must match a role family, with excludes such as senior, medior, lead, manager, and in Turkey internships. In the Netherlands the title must say it's an internship (intern, internship, stage, afstudeer, thesis, graduation project).
@@ -68,7 +68,7 @@ cp .env.example .env        # then fill in the keys (see below)
 3. **Optional sources** (each is skipped without its key):
    - **Adzuna:** developer.adzuna.com, gives `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`.
    - **Jooble:** one key per country, from each country site's API page: `JOOBLE_KEY_NL`, `JOOBLE_KEY_TR`.
-   - **SerpAPI:** serpapi.com, `SERPAPI_KEY`. The free tier is about 250 searches a month; the tool uses at most 2 per run.
+   - **SerpAPI:** serpapi.com, `SERPAPI_KEY`. Off by default: Google for Jobs returns nothing for the Netherlands and SerpAPI doesn't support Turkey.
    - **Apify:** apify.com, `APIFY_TOKEN`, for Kariyer.net. About $1.5 per 1,000 jobs, usually within the free credit.
 4. **Your profile:**
    ```bash
@@ -84,7 +84,7 @@ cp .env.example .env        # then fill in the keys (see below)
 
 ## Deploy (GitHub Actions, free)
 
-The private repo runs `.github/workflows/hunt.yml` at 06:37, 10:37, 14:37 and 18:37 UTC. That is 07:37, 11:37, 15:37 and 19:37 Amsterdam time in winter, an hour later in summer. Kariyer.net (paid per result) runs only twice a day; Google Jobs uses 2 searches per run to stay within SerpAPI's free 250 a month. The job database lives on the `state` branch, as a single commit that is force-pushed each run.
+The private repo runs `.github/workflows/hunt.yml` at 06:37, 10:37, 14:37 and 18:37 UTC. That is 07:37, 11:37, 15:37 and 19:37 Amsterdam time in winter, an hour later in summer. Kariyer.net (paid per result) runs only twice a day. The job database lives on the `state` branch, as a single commit that is force-pushed each run.
 
 ```bash
 gh secret set -f .env                 # uploads your keys as repo secrets

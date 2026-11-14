@@ -137,7 +137,8 @@ sources:
   glassdoor: {enabled: false, results_per_query: 30}
   adzuna: {enabled: true, results_per_query: 50}
   jooble: {enabled: true, results_per_query: 50, hosts: {NL: jooble.org, TR: jooble.org}}
-  google_jobs: {enabled: true, max_searches_per_run: 2, reserve: 10}   # 4 runs/day × 2 ≈ 240/month (free: 250)
+  # Off: Google for Jobs returns nothing for the Netherlands and SerpAPI doesn't support Turkey (tested Nov 2026).
+  google_jobs: {enabled: false, max_searches_per_run: 2, reserve: 10}
   kariyer_apify:
     enabled: true
     actor: unfenced-group~kariyer-net-scraper

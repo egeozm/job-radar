@@ -275,6 +275,8 @@ class KariyerApifySource(Source):
             except Exception as exc:
                 self.warn(f"'{query}': {short_error(exc)}")
                 continue
+            if resp.status_code == 400 and "run-failed" in resp.text:
+                continue  # the actor marks a search with no new jobs as a failed run
             if resp.status_code not in (200, 201):
                 self.warn(f"'{query}': HTTP {resp.status_code}")
                 continue
