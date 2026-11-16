@@ -1,11 +1,10 @@
 name: hunt
 
 on:
-  schedule:
-    # GitHub often drops or delays scheduled runs, so we try every hour from 06:17 to 19:17 UTC
-    # (07:17–20:17 Amsterdam in winter) and skip any attempt within 3.5 hours of the last full run.
-    # Result: about 4 runs a day (~07, 11, 15, 19 Amsterdam), even when some attempts are dropped.
-    - cron: "17 6-19 * * *"
+  # Scheduled runs moved to Google Cloud Run (see README → Google Cloud): GitHub dropped or
+  # queued too many of them. This workflow is kept for reference and is disabled on GitHub.
+  # Don't re-enable it while the Cloud Scheduler job is on: its state branch is no longer
+  # updated, so it would re-send jobs you already got.
   workflow_dispatch:
     inputs:
       dry_run:

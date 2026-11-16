@@ -82,17 +82,44 @@ cp .env.example .env        # then fill in the keys (see below)
    uv run job-radar run                      # the real thing → Telegram
    ```
 
-## Deploy (GitHub Actions, free)
+## Deploy (Google Cloud Run)
 
-The private repo runs `.github/workflows/hunt.yml` about four times a day, around 07:17, 11:17, 15:17 and 19:17 Amsterdam time in winter (an hour later in summer). GitHub often drops or delays scheduled runs, so the workflow tries every hour from 06:17 to 19:17 UTC and skips any attempt within 3.5 hours of the last full run (read from the `state` branch's commit time). A skipped attempt takes a few seconds. Runs you start by hand always run. Kariyer.net (paid per result) runs only twice a day. The job database lives on the `state` branch, as a single commit that is force-pushed each run.
+Job Radar runs as a **Cloud Run job** in project `thermal-cathode-514316-e9` (region `us-central1`). **Cloud Scheduler** starts it at **07:37, 11:37, 15:37 and 19:37 Amsterdam time** (the time zone is set on the scheduler, so summer time is handled). It fits in Google Cloud's free tier, and a €1 budget alert emails you if anything ever costs money.
+
+| Piece | Where |
+|---|---|
+| Container | `Dockerfile` + `deploy/run.sh`, built with Cloud Build into Artifact Registry `job-radar` |
+| Keys | Secret Manager `job-radar-env` (your `.env` file) |
+| Profile | Secret Manager `job-radar-profile` (`profile/profile.yaml`) |
+| Job history | `gs://thermal-cathode-514316-e9-job-radar-state/jobs.db`, copied in and out by `deploy/run.sh` |
+| Identity | Service account `job-radar-runner` (reads the two secrets, writes the bucket, starts the job) |
+| Schedule | Cloud Scheduler `job-radar-hunt` |
+
+`.gcloudignore` uploads only code and config to Cloud Build, never `.env`, `profile/`, `data/` or `out/`.
 
 ```bash
-gh secret set -f .env                 # uploads your keys as repo secrets
-uv run job-radar sync-profile         # uploads profile.yaml as the PROFILE_YAML secret
-gh workflow run hunt                  # run once now; then it runs on schedule
+# After changing code or config: rebuild (takes ~2 min). The next run uses the new image.
+gcloud builds submit --region=us-central1 --tag us-central1-docker.pkg.dev/thermal-cathode-514316-e9/job-radar/job-radar:latest
+
+# After changing .env or profile/profile.yaml: add a new secret version
+gcloud secrets versions add job-radar-env --data-file=.env
+gcloud secrets versions add job-radar-profile --data-file=profile/profile.yaml
+
+# Run once now / see recent runs / read logs
+gcloud run jobs execute job-radar --region=us-central1
+gcloud run jobs executions list --job=job-radar --region=us-central1
+gcloud logging read 'resource.type="cloud_run_job"' --freshness=1d --format="value(textPayload)"
+
+# Pause or resume the schedule
+gcloud scheduler jobs pause job-radar-hunt --location=us-central1
+gcloud scheduler jobs resume job-radar-hunt --location=us-central1
 ```
 
-After editing `profile/profile.yaml`, run `uv run job-radar sync-profile` again. A run takes about 3–8 minutes, roughly 400–1,000 of the 2,000 free private-repo minutes a month. Each run's PDFs are also kept as a workflow artifact for 7 days.
+Kariyer.net (paid per result) runs only twice a day, and Jooble at most every 3 hours.
+
+### GitHub Actions (old setup, disabled)
+
+`.github/workflows/hunt.yml` used to run the schedule, but GitHub dropped or queued too many scheduled runs. It is disabled on GitHub and has no schedule left. Don't re-enable it while Cloud Scheduler is on: its `state` branch is no longer updated, so it would re-send jobs you already got.
 
 ## Configuration
 
@@ -111,7 +138,7 @@ After editing `profile/profile.yaml`, run `uv run job-radar sync-profile` again.
 | `job-radar doctor` | check settings, profile, keys and every source |
 | `job-radar telegram-setup` | find your chat id, save it, send a test message |
 | `job-radar discover-ats [--seed] [--all]` | find each employer's job board |
-| `job-radar sync-profile` | upload your profile to GitHub secrets |
+| `job-radar sync-profile` | upload your profile to GitHub secrets (old setup; on Google Cloud use `gcloud secrets versions add`) |
 | `job-radar stats` | funnel, recent runs, spend, your taps |
 
 ## Cost

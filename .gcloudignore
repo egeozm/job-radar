@@ -1,0 +1,10 @@
+# Only what the container build needs is uploaded to Cloud Build. Never secrets or personal data.
+*
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!README.md
+!src/**
+!config/**
+!deploy/**
+**/__pycache__
