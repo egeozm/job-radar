@@ -107,6 +107,21 @@ class Telegram:
     async def get_me(self) -> dict:
         return await self.call("getMe")
 
+    async def answer_callback(self, callback_id: str, text: str = "") -> None:
+        """Stops the button's loading spinner; `text` shows as a short toast."""
+        try:
+            await self.call("answerCallbackQuery", callback_query_id=callback_id, text=text[:200])
+        except TelegramError:
+            pass  # too old (Telegram allows ~15 minutes); harmless
+
+    async def set_webhook(self, url: str, secret: str) -> None:
+        await self.call(
+            "setWebhook", url=url, secret_token=secret, allowed_updates=["callback_query"]
+        )
+
+    async def delete_webhook(self) -> None:
+        await self.call("deleteWebhook")
+
 
 def _mark_pressed(keyboard: list[list[dict]], data: str) -> list[list[dict]]:
     """Return the keyboard with the tapped button marked ✔ (and made inert)."""
@@ -122,31 +137,47 @@ def _mark_pressed(keyboard: list[list[dict]], data: str) -> list[list[dict]]:
     return rows
 
 
+def parse_tap(update: dict, chat_id: str | None) -> tuple[str, str, dict] | None:
+    """(action, job uid, message) for a button tap in your own chat, else None."""
+    cq = update.get("callback_query")
+    if not cq:
+        return None
+    message = cq.get("message") or {}
+    if str((message.get("chat") or {}).get("id")) != chat_id:
+        return None  # only your own chat counts
+    code, _, uid = (cq.get("data") or "").partition(":")
+    if code not in ACTIONS or not uid:
+        return None
+    return ACTIONS[code], uid, message
+
+
+async def mark_pressed(tg: Telegram, message: dict, data: str) -> None:
+    keyboard = (message.get("reply_markup") or {}).get("inline_keyboard")
+    if keyboard:
+        try:
+            await tg.edit_buttons(message["message_id"], _mark_pressed(keyboard, data))
+        except TelegramError:
+            pass  # message too old to edit, or unchanged
+
+
 async def ingest_feedback(tg: Telegram, db: DB) -> int:
-    """Record button taps made since the last run and mark them on the messages. Returns the count."""
-    last = int(db.meta_get("telegram_offset", "0") or 0)
-    updates = await tg.get_updates(last + 1 if last else None)
+    """Record button taps made since the last run and mark them on the messages. Returns the count.
+
+    Asks for every unconfirmed update (no offset) and then confirms them. Telegram's update ids are
+    not guaranteed to keep increasing (they can restart lower), so a stored offset can silently
+    drop taps.
+    """
+    updates = await tg.get_updates()
     recorded = 0
     for update in updates:
-        last = max(last, int(update["update_id"]))
-        cq = update.get("callback_query")
-        if not cq:
+        tap = parse_tap(update, tg.chat_id)
+        if not tap:
             continue
-        message = cq.get("message") or {}
-        if str((message.get("chat") or {}).get("id")) != tg.chat_id:
-            continue  # only your own chat counts
-        data = cq.get("data") or ""
-        code, _, uid = data.partition(":")
-        if code not in ACTIONS or not uid:
-            continue
-        db.add_feedback(uid, ACTIONS[code])
+        action, uid, message = tap
+        db.add_feedback(uid, action)
         recorded += 1
-        keyboard = (message.get("reply_markup") or {}).get("inline_keyboard")
-        if keyboard:
-            try:
-                await tg.edit_buttons(message["message_id"], _mark_pressed(keyboard, data))
-            except TelegramError:
-                pass  # message too old to edit, or unchanged
-    db.meta_set("telegram_offset", str(last))
+        await mark_pressed(tg, message, update["callback_query"].get("data") or "")
     db.commit()
+    if updates:
+        await tg.get_updates(max(int(u["update_id"]) for u in updates) + 1)  # confirm them
     return recorded

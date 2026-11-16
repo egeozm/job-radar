@@ -1,9 +1,10 @@
-"""Command line: job-radar init | run | doctor | telegram-setup | discover-ats | sync-profile | stats."""
+"""Command line: job-radar init | run | serve | webhook | doctor | telegram-setup | discover-ats | sync-profile | stats."""
 
 from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -124,10 +125,15 @@ def run(
                 only_sources=set(sources.split(",")) if sources else None,
                 letters=not no_letters,
                 console=console,
+                inbox_dir=Path(inbox) if (inbox := os.environ.get("JOB_RADAR_INBOX")) else None,
             )
         )
     finally:
         db.close()
+    if stats.inbox_files:  # deploy/run.sh deletes these once jobs.db is safely saved
+        (root / "data" / "inbox-done.txt").write_text(
+            "".join(f"{p}\n" for p in stats.inbox_files), encoding="utf-8"
+        )
     console.print(
         f"[bold green]Done:[/] {stats.top} top · {stats.digest} good · {stats.letters} letters · "
         f"Claude ${stats.cost:.2f}"
@@ -183,6 +189,67 @@ def discover_ats(
     save_companies([d.company for d in results], root)
     console.print(
         f"Saved config/companies.yaml ({sum(1 for d in results if d.company.ats)} with a board)"
+    )
+
+
+@app.command()
+def serve(
+    port: int = typer.Option(int(os.environ.get("PORT", "8080")), help="Port to listen on"),
+    state_dir: Path = typer.Option(
+        Path(os.environ.get("JOB_RADAR_STATE", "/state")),
+        help="Folder holding jobs.db (read only) and the inbox/ of taps",
+    ),
+) -> None:
+    """Instant button taps: receive Telegram's webhook and write letters right away (Cloud Run)."""
+    from .instant import serve as run_server
+    from .instant import webhook_secret_from_env
+
+    root = _root()
+    secret = webhook_secret_from_env()
+    if not secret:
+        console.print("[red]TELEGRAM_WEBHOOK_SECRET is not set.[/]")
+        raise typer.Exit(1)
+    run_server(
+        settings=load_settings(root),
+        profile=load_profile(root),
+        secrets=Secrets.from_env(),
+        state_dir=state_dir,
+        port=port,
+        webhook_secret=secret,
+    )
+
+
+@app.command()
+def webhook(
+    url: str | None = typer.Argument(
+        None, help="HTTPS address of the `serve` endpoint; leave out to switch the webhook off"
+    ),
+) -> None:
+    """Point the bot's button taps at the `serve` endpoint (or switch back to polling)."""
+    from .instant import webhook_secret_from_env
+    from .notify.telegram import Telegram
+
+    _root()
+    secrets = Secrets.from_env()
+    secret = webhook_secret_from_env()
+    if url and not secret:
+        console.print("[red]Put TELEGRAM_WEBHOOK_SECRET in .env first.[/]")
+        raise typer.Exit(1)
+
+    async def go() -> dict:
+        async with make_client() as http:
+            tg = Telegram(http, secrets.telegram_bot_token or "", secrets.telegram_chat_id)
+            if url:
+                await tg.set_webhook(url, secret)
+            else:
+                await tg.delete_webhook()
+            return await tg.call("getWebhookInfo")
+
+    info = asyncio.run(go())
+    console.print(
+        f"Webhook: {info.get('url') or 'off (runs read taps with getUpdates)'} · "
+        f"pending taps: {info.get('pending_update_count', 0)}"
+        + (f" · last error: {info['last_error_message']}" if info.get("last_error_message") else "")
     )
 
 

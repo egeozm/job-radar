@@ -65,12 +65,13 @@ async def test_ingest_feedback_records_only_own_chat(db):
             {"text": "👍", "callback_data": "l:abc123"},
         ],
     ]
-    respx.post(f"{API}/getUpdates").respond(
+    db.meta_set("telegram_offset", "51866881")  # left by older versions; must not hide taps
+    updates = respx.post(f"{API}/getUpdates").respond(
         json={
             "ok": True,
             "result": [
                 {
-                    "update_id": 10,
+                    "update_id": 10,  # lower than the old offset: Telegram restarted numbering
                     "callback_query": {
                         "id": "q1",
                         "data": "a:abc123",
@@ -97,7 +98,8 @@ async def test_ingest_feedback_records_only_own_chat(db):
         n = await ingest_feedback(Telegram(http, "TOKEN", "1001"), db)
     assert n == 1
     assert [r["action"] for r in db.conn.execute("SELECT action FROM feedback")] == ["applied"]
-    assert db.meta_get("telegram_offset") == "11"
+    sent = [json.loads(c.request.content) for c in updates.calls]
+    assert "offset" not in sent[0] and sent[1]["offset"] == 12  # read all, then confirm
     new_kb = json.loads(edit.calls[0].request.content)["reply_markup"]["inline_keyboard"]
     assert new_kb[1][0]["text"] == "✔ ✅ Applied" and new_kb[0][0]["url"] == "https://x"
 

@@ -94,16 +94,22 @@ Job Radar runs as a **Cloud Run job** in project `thermal-cathode-514316-e9` (re
 | Job history | `gs://thermal-cathode-514316-e9-job-radar-state/jobs.db`, copied in and out by `deploy/run.sh` |
 | Identity | Service account `job-radar-runner` (reads the two secrets, writes the bucket, starts the job) |
 | Schedule | Cloud Scheduler `job-radar-hunt` |
+| Instant taps | Cloud Run service `job-radar-taps` (Telegram webhook, see below) |
 
 `.gcloudignore` uploads only code and config to Cloud Build, never `.env`, `profile/`, `data/` or `out/`.
 
 ```bash
-# After changing code or config: rebuild (takes ~2 min). The next run uses the new image.
-gcloud builds submit --region=us-central1 --tag us-central1-docker.pkg.dev/thermal-cathode-514316-e9/job-radar/job-radar:latest
+# After changing code or config: rebuild (~2 min), then point the job and the tap endpoint at it
+# (Cloud Run pins the exact image it was given, so a rebuild alone changes nothing).
+IMG=us-central1-docker.pkg.dev/thermal-cathode-514316-e9/job-radar/job-radar:latest
+gcloud builds submit --region=us-central1 --tag $IMG
+gcloud run jobs update job-radar --region=us-central1 --image=$IMG
+gcloud run services update job-radar-taps --region=us-central1 --image=$IMG
 
 # After changing .env or profile/profile.yaml: add a new secret version
 gcloud secrets versions add job-radar-env --data-file=.env
 gcloud secrets versions add job-radar-profile --data-file=profile/profile.yaml
+gcloud run services update job-radar-taps --region=us-central1   # picks up the new secrets
 
 # Run once now / see recent runs / read logs
 gcloud run jobs execute job-radar --region=us-central1
@@ -116,6 +122,22 @@ gcloud scheduler jobs resume job-radar-hunt --location=us-central1
 ```
 
 Kariyer.net (paid per result) runs only twice a day, and Jooble at most every 3 hours.
+
+### Instant button taps
+
+Telegram sends every button tap straight to the `job-radar-taps` service (`job-radar serve`, see `src/job_radar/instant.py`):
+
+- **✍️ Letter:** the cover letter is written and sent right away as a card with the letter and its PDF (about a minute).
+- **✅ / 👍 / 👎:** acknowledged at once, and the button gets a ✔.
+
+Each tap is saved as a JSON file in the bucket's `inbox/` folder. The next scheduled run records those in `jobs.db` (feedback, letters, Claude spend) and then deletes them. The service only reads a copy of `jobs.db`, so it never clashes with a run. Requests must carry `TELEGRAM_WEBHOOK_SECRET` (in `.env`), which Telegram sends with each tap.
+
+```bash
+uv run job-radar webhook https://job-radar-taps-815872976613.us-central1.run.app/   # taps → endpoint
+uv run job-radar webhook                                                          # off: runs poll taps again
+```
+
+While the webhook is on, `job-radar telegram-setup` can't read messages; switch it off first.
 
 ### GitHub Actions (old setup, disabled)
 
@@ -138,6 +160,7 @@ Kariyer.net (paid per result) runs only twice a day, and Jooble at most every 3 
 | `job-radar doctor` | check settings, profile, keys and every source |
 | `job-radar telegram-setup` | find your chat id, save it, send a test message |
 | `job-radar discover-ats [--seed] [--all]` | find each employer's job board |
+| `job-radar serve` · `job-radar webhook [url]` | instant-tap endpoint (Cloud Run) and pointing Telegram at it |
 | `job-radar sync-profile` | upload your profile to GitHub secrets (old setup; on Google Cloud use `gcloud secrets versions add`) |
 | `job-radar stats` | funnel, recent runs, spend, your taps |
 

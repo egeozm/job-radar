@@ -20,6 +20,7 @@ from .db import DB, DIGEST, DUPLICATE, FILTERED, GATED, LOW, QUEUED, TOP
 from .enrich import SponsorIndex, fetch_full_texts, sync_ind_register
 from .filters import Candidate, Rules, dedupe_batch, same_title
 from .http import make_client, short_error
+from .instant import Inbox, ingest_inbox
 from .llm.client import AccountProblem, BudgetExceeded, Claude, LLMRefusal
 from .llm.schemas import JobAssessment
 from .llm.scorer import Scorer
@@ -57,6 +58,7 @@ class RunStats:
     alerts: list[str] = field(default_factory=list)  # need your action: shown first, with ❗
     drop_reasons: Counter = field(default_factory=Counter)
     sources: list[SourceResult] = field(default_factory=list)
+    inbox_files: list[Path] = field(default_factory=list)  # ingested taps, delete after saving
 
     def alert(self, msg: str) -> None:
         if msg not in self.alerts:
@@ -403,6 +405,7 @@ async def run(
     only_sources: set[str] | None = None,
     letters: bool = True,
     console: Console | None = None,
+    inbox_dir: Path | None = None,
 ) -> RunStats:
     console = console or Console()
     now = utcnow()
@@ -431,7 +434,10 @@ async def run(
                 tg = Telegram(http, secrets.telegram_bot_token, secrets.telegram_chat_id)
                 notifier = TelegramNotifier(tg, db)
                 try:
-                    stats.feedback = await ingest_feedback(tg, db)
+                    if inbox_dir:  # taps arrive through the webhook (instant.py)
+                        stats.feedback, stats.inbox_files = ingest_inbox(Inbox(inbox_dir), db)
+                    else:
+                        stats.feedback = await ingest_feedback(tg, db)
                 except Exception as exc:
                     stats.problems.append(f"reading Telegram taps: {short_error(exc)}")
 
