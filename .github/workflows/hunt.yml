@@ -2,9 +2,10 @@ name: hunt
 
 on:
   schedule:
-    # 06:37, 10:37, 14:37, 18:37 UTC = 07:37 / 11:37 / 15:37 / 19:37 Amsterdam in winter
-    # (an hour later in summer). Odd minutes avoid GitHub's top-of-the-hour scheduling delays.
-    - cron: "37 6,10,14,18 * * *"
+    # GitHub often drops or delays scheduled runs, so we try every hour from 06:17 to 19:17 UTC
+    # (07:17–20:17 Amsterdam in winter) and skip any attempt within 3.5 hours of the last full run.
+    # Result: about 4 runs a day (~07, 11, 15, 19 Amsterdam), even when some attempts are dropped.
+    - cron: "17 6-19 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -30,13 +31,28 @@ jobs:
           PROFILE_YAML: ${{ secrets.PROFILE_YAML }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          MIN_GAP_SECONDS: 12600 # 3.5 hours between scheduled runs
         run: |
           if [ -z "$PROFILE_YAML" ] || [ -z "$ANTHROPIC_API_KEY" ] || [ -z "$TELEGRAM_BOT_TOKEN" ]; then
             echo "::notice::Not configured yet: add the secrets (see README → Deploy). Skipping this run."
             echo "ok=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ok=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            # The state branch is saved at the end of every full run, so its commit time = last run.
+            last="$(gh api "repos/${GITHUB_REPOSITORY}/commits/state" --jq .commit.committer.date 2>/dev/null || true)"
+            if [ -n "$last" ]; then
+              age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+              if [ "$age" -lt "$MIN_GAP_SECONDS" ]; then
+                echo "::notice::Last full run was $((age / 60)) min ago; skipping this hourly attempt."
+                echo "ok=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo "Last full run was $((age / 60)) min ago: running."
+            fi
+          fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
         if: steps.config.outputs.ok == 'true'

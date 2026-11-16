@@ -146,6 +146,7 @@ sources:
   # Free plan: 100 requests/day per key. Each search = 1 request, × 4 runs a day (NL 13 → 52, TR 20 → 80).
   jooble:
     enabled: true
+    min_hours_between_runs: 3   # extra manual runs can't push a key past 100 requests/day
     results_per_query: 50
     hosts: {NL: nl.jooble.org, TR: tr.jooble.org}
     # Jooble matches keywords loosely, so plain role searches return no NL internships.

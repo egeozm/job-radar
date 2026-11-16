@@ -1,6 +1,6 @@
 # Job Radar
 
-Four times a day, Job Radar looks for new **AI/ML, data science/analyst and software jobs**: **internships in the Netherlands** and **junior roles in Turkey** (İzmir or remote). It scores each one against your CV with Claude, writes a tailored cover letter for the best matches, and sends everything to you on **Telegram** with a **⚡ Quick apply** button.
+Four times a day, Job Radar looks for new **AI/ML, data science/analyst and software jobs**: **internships and graduate roles in the Netherlands** and **junior roles in Turkey** (İzmir or remote). It scores each one against your CV with Claude, writes a tailored cover letter for the best matches, and sends everything to you on **Telegram** with a **⚡ Quick apply** button.
 
 | | Netherlands | Turkey |
 |---|---|---|
@@ -84,7 +84,7 @@ cp .env.example .env        # then fill in the keys (see below)
 
 ## Deploy (GitHub Actions, free)
 
-The private repo runs `.github/workflows/hunt.yml` at 06:37, 10:37, 14:37 and 18:37 UTC. That is 07:37, 11:37, 15:37 and 19:37 Amsterdam time in winter, an hour later in summer. Kariyer.net (paid per result) runs only twice a day. The job database lives on the `state` branch, as a single commit that is force-pushed each run.
+The private repo runs `.github/workflows/hunt.yml` about four times a day, around 07:17, 11:17, 15:17 and 19:17 Amsterdam time in winter (an hour later in summer). GitHub often drops or delays scheduled runs, so the workflow tries every hour from 06:17 to 19:17 UTC and skips any attempt within 3.5 hours of the last full run (read from the `state` branch's commit time). A skipped attempt takes a few seconds. Runs you start by hand always run. Kariyer.net (paid per result) runs only twice a day. The job database lives on the `state` branch, as a single commit that is force-pushed each run.
 
 ```bash
 gh secret set -f .env                 # uploads your keys as repo secrets

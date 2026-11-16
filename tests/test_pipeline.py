@@ -17,7 +17,14 @@ from job_radar.llm.writer import LetterResult, LetterWriter
 from job_radar.models import ApplyLink, LinkKind
 from job_radar.sources.base import Source
 
-from .conftest import DUTCH_DESC, TURKISH_DESC, TURKISH_DESC_ISTANBUL, make_assessment, make_job
+from .conftest import (
+    DUTCH_DESC,
+    NOW,
+    TURKISH_DESC,
+    TURKISH_DESC_ISTANBUL,
+    make_assessment,
+    make_job,
+)
 
 
 class FakeSource(Source):
@@ -119,6 +126,7 @@ async def fake_write(self, cand, a, now):
 @pytest.fixture
 def patched(monkeypatch):
     monkeypatch.setattr(pipeline, "build_sources", lambda: [FakeSource(sample_jobs())])
+    monkeypatch.setattr(pipeline, "utcnow", lambda: NOW)  # sample jobs are dated relative to NOW
 
     async def no_ind(*args, **kwargs):
         return "skipped in tests"
