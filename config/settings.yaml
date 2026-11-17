@@ -176,7 +176,7 @@ sources:
     queries: ["junior yazılım izmir", "yazılım uzaktan", "veri bilimi", "yapay zeka"]
 
 notify:
-  summary: on_change         # always | on_change (only when something was sent, or a problem/alert)
+  summary: always        # always | on_change (only when something was sent, or a problem/alert)
   timezone: Europe/Amsterdam
   max_digest_items: 15
 
