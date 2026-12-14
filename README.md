@@ -41,6 +41,7 @@ collect ─► dedupe ─► free filters ─► full text ─► pre-rank ─�
   - About 90 company career boards (`config/companies.yaml`). Workday boards (Philips, ING, Shell, …) often answer with a bot check; the tool then stops and reports it.
   - Platsbanken, Sweden's public job board, through its official open API (no key).
   - Optional, each needs a key: Adzuna (NL, ES, IT, BE; twice a day to stay within its free quota), Jooble (one key per country), Kariyer.net via Apify (TR). (Google Jobs via SerpAPI is built in but off: it has no NL or Turkey results.)
+- **Repeats:** the same job on several boards is merged. When a company's ads only look alike, Claude compares the two texts and leaves the repeat out if it is sure; jobs sent in the last 30 days count too.
 - **Free filters:**
   - The country is resolved from cities and aliases.
   - The title must match a role family, with excludes such as senior, medior, lead, manager, and internships in every country.

@@ -22,6 +22,7 @@ from .filters import Candidate, Rules, dedupe_batch, same_title
 from .http import make_client, short_error
 from .instant import Inbox, ingest_inbox
 from .llm.client import AccountProblem, BudgetExceeded, Claude, LLMRefusal
+from .llm.merger import Merger
 from .llm.schemas import JobAssessment
 from .llm.scorer import Scorer
 from .llm.writer import LetterWriter
@@ -51,6 +52,7 @@ class RunStats:
     filtered: int = 0
     duplicates: int = 0
     passed: int = 0
+    merged: int = 0  # repeats of a job that was sent, under another title
     waiting: int = 0  # full text not fetched yet, tried again next run
     scored: int = 0
     gated: int = 0
@@ -84,6 +86,7 @@ class RunStats:
             "duplicates": self.duplicates,
             "passed": self.passed,
             "waiting": self.waiting,
+            "merged": self.merged,
             "scored": self.scored,
             "gated": self.gated,
             "top": self.top,
@@ -529,6 +532,16 @@ async def run(
                     f"Scoring {min(cap, len(pool))} of {len(pool)} candidates with {settings.llm.score_model} …"
                 )
                 matches = await _score(pool[:cap], scorer, settings, profile, db, now, stats)
+            if matches:
+                sent = [Candidate.of(j) for j in db.sent_jobs()]
+                merged = await Merger(claude).merge(matches, sent, now)
+                matches = merged.kept
+                for m, original in merged.repeats:
+                    db.update_job(m.uid, status=DUPLICATE, reason=f"same job as {original}")
+                stats.merged = len(merged.repeats)
+                if merged.problem:
+                    stats.problems.append(f"merging repeats: {short_error(merged.problem)}")
+                db.commit()
 
             tops = [m for m in matches if m.score >= settings.thresholds.top]
             all_goods = [m for m in matches if m.score < settings.thresholds.top]

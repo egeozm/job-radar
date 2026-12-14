@@ -60,6 +60,14 @@ class CoverLetter(BaseModel):
     cv_tips: list[str] = Field(description="3 short, truthful CV tailoring tips for this job")
 
 
+class SameVacancy(BaseModel):
+    evidence: str = Field(
+        description="One sentence: the shared concrete detail, or what sets the ads apart"
+    )
+    same_vacancy: bool
+    confident: bool = Field(description="false when the texts don't give enough to be sure")
+
+
 class LanguageItem(BaseModel):
     language: str
     level: str = Field(

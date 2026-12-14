@@ -195,6 +195,15 @@ class DB:
         ).fetchall()
         return [Job.model_validate_json(r["job_json"]) for r in rows if r["job_json"]]
 
+    def sent_jobs(self, days: int = 30) -> list[Job]:
+        since = _iso(utcnow() - timedelta(days=days))
+        rows = self.conn.execute(
+            """SELECT job_json FROM jobs WHERE status IN (?, ?) AND first_seen_at>=?
+               AND job_json IS NOT NULL ORDER BY first_seen_at DESC""",
+            (TOP, DIGEST, since),
+        ).fetchall()
+        return [Job.model_validate_json(r["job_json"]) for r in rows]
+
     def waiting_jobs(self, max_age_days: int) -> list[Job]:
         since = _iso(utcnow() - timedelta(days=max_age_days))
         rows = self.conn.execute(

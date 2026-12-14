@@ -290,3 +290,40 @@ async def test_linkedin_job_without_text_waits_then_gets_judged(
     await hunt([])
     await hunt([])
     assert _statuses(db)["Junior ML Engineer@Co3"] == "filtered"  # gave up after 4 runs
+
+
+async def test_repeats_are_merged_within_and_across_runs(
+    patched, settings, profile, db, tmp_path, monkeypatch
+):
+    async def same(self, a, b, now):
+        return True
+
+    monkeypatch.setattr("job_radar.llm.merger.Merger.same", same)
+    monkeypatch.setattr("job_radar.db.utcnow", lambda: NOW)
+
+    async def hunt(*jobs):
+        monkeypatch.setattr(pipeline, "build_sources", lambda: [FakeSource(list(jobs))])
+        return await pipeline.run(
+            tmp_path,
+            settings,
+            profile,
+            Secrets(anthropic_api_key="test"),
+            [],
+            db,
+            dry_run=True,
+            letters=False,
+            console=Console(file=io.StringIO()),
+        )
+
+    first = await hunt(
+        make_job(source_id="r:1", title="Junior ML Engineer", company="Rho"),
+        make_job(source_id="r:2", title="Junior ML Engineer - Build Real Features", company="Rho"),
+    )
+    assert (first.scored, first.top, first.merged) == (2, 1, 1)
+    later = await hunt(
+        make_job(
+            source_id="r:3", title="Junior ML Engineer, Production Voice Agents", company="Rho"
+        )
+    )
+    assert (later.top, later.merged) == (0, 1)
+    assert sorted(_statuses(db).values()) == ["duplicate", "duplicate", "top"]

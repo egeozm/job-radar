@@ -201,6 +201,8 @@ def summary_html(stats: Any, now_local: str, month_spend: float, budget: float) 
         "🔌 " + esc(" · ".join(src_line(r) for r in stats.sources)),
         f"💶 Claude ${stats.cost:.2f} this run · ${month_spend:.2f} / ${budget:.0f} this month",
     ]
+    if stats.merged:
+        lines.append(f"🔁 {stats.merged} repeats of the same job left out")
     if stats.waiting:
         lines.append(f"⏳ {stats.waiting} jobs wait for their full text (next run)")
     if stats.feedback:
