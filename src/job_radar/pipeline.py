@@ -38,7 +38,7 @@ from .notify.messages import (
 )
 from .notify.telegram import Telegram, ingest_feedback
 from .render import render_letter_pdf
-from .scoring import final_score, gate
+from .scoring import final_score, gate, permit_flag
 from .sources import TIMEOUTS, SourceContext, SourceResult, build_sources, run_source
 
 
@@ -335,7 +335,7 @@ async def _score(
         )
         db.update_job(cand.job.uid, status=status if status == LOW else QUEUED, reason=None)
         if status != LOW:
-            matches.append(Match(cand, a, score, notes))
+            matches.append(Match(cand, a, score, notes, permit=permit_flag(a, cand, profile)))
 
     await asyncio.gather(*(one(c) for c in pool))
     db.commit()

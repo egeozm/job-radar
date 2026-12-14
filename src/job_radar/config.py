@@ -235,6 +235,7 @@ class Profile(BaseModel):
     experience: list[str] = Field(default_factory=list)
     projects: list[str] = Field(default_factory=list)
     needs_sponsorship_nl: bool | None = None
+    needs_sponsorship_dk: bool | None = None  # true: Danish jobs show whether they sponsor a permit
     preferred_cities: dict[str, list[str]] = Field(default_factory=dict)
     open_to_relocation: bool = True
     internship_availability: str | None = None
@@ -247,7 +248,8 @@ class Profile(BaseModel):
 
     def as_prompt_block(self) -> str:
         """Stable text rendering for prompts (deterministic so prompt caching works)."""
-        data = self.model_dump(exclude={"cv_text"}, exclude_none=True)
+        # needs_sponsorship_dk only adds a flag to messages; left out so it cannot change scores.
+        data = self.model_dump(exclude={"cv_text", "needs_sponsorship_dk"}, exclude_none=True)
         body = yaml.safe_dump(data, sort_keys=True, allow_unicode=True, width=120)
         return f"<candidate_profile>\n{body}</candidate_profile>\n\n<cv>\n{self.cv_text.strip()}\n</cv>"
 

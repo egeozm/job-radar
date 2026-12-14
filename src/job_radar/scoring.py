@@ -44,6 +44,20 @@ def final_score(
     return _clamp(base), notes
 
 
+PERMIT_FLAGS = {
+    "offered": "✅ offers visa sponsorship",
+    "not_offered": "⛔ no visa sponsorship",
+    "not_mentioned": "⚠️ work permit needed, sponsorship not mentioned",
+}
+
+
+def permit_flag(a: JobAssessment, cand: Candidate, profile: Profile) -> str | None:
+    """Danish jobs, if you need a permit there: what the posting says. Never changes the score."""
+    if cand.job.country != Country.DK or not profile.needs_sponsorship_dk:
+        return None
+    return PERMIT_FLAGS[a.visa_sponsorship]
+
+
 def gate(a: JobAssessment, cand: Candidate, settings: Settings) -> str | None:
     """Return why the job breaks the country rules (it is then never sent), or None."""
     country = cand.job.country

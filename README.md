@@ -10,6 +10,8 @@ Four times a day, Job Radar looks for new **AI/ML, data science/analyst and soft
 | Location | Anywhere | Anywhere | On-site/hybrid only in İzmir; elsewhere fully remote only |
 | Experience asked | ≤ 2 years | ≤ 2 years | ≤ 2 years |
 
+If `needs_sponsorship_dk: true` is set in your profile, each Danish match says whether the posting offers visa sponsorship. This is only a flag: it doesn't change the score or hide jobs.
+
 **Cover letters are off** (`letters_enabled: false` in `config/settings.yaml`). With `true`, top matches come with a letter and PDF again, and the ✍️ buttons return.
 
 ## What arrives on Telegram

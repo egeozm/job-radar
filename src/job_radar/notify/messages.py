@@ -45,6 +45,7 @@ class Match:
     letter_tips: list[str] = field(default_factory=list)
     letter_flagged: bool = False
     pdf_path: Any = None  # Path | None
+    permit: str | None = None  # work-permit flag (scoring.permit_flag)
 
     @property
     def uid(self) -> str:
@@ -107,6 +108,8 @@ def card_html(m: Match, now: datetime, letters: bool = True) -> str:
         f"📊 skills {s.skills} · level {s.level} · role {s.role} · logistics {s.logistics}",
         f"💬 {esc(a.why)}",
     ]
+    if m.permit:
+        lines.append(esc(m.permit))
     if a.matched_skills:
         lines.append(f"✅ {esc(', '.join(a.matched_skills[:6]))}")
     if a.missing_skills:
@@ -153,7 +156,7 @@ def digest_html(items: list[Match], now: datetime, letters: bool = True) -> str:
         lines.append(
             f"\n{i}. <b>{m.score}</b> · {esc(job.title)} · <b>{esc(job.company)}</b>\n"
             f"   {esc(short_location(job.location))} · {age_text(job.age_hours(now))}{extra}\n"
-            f"   <i>{esc(m.assessment.why)}</i>"
+            f"   <i>{esc(m.assessment.why)}</i>" + (f"\n   {esc(m.permit)}" if m.permit else "")
         )
     return "\n".join(lines)
 

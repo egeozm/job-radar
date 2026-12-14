@@ -7,7 +7,8 @@ from job_radar.filters import Candidate
 from job_radar.llm.schemas import Claim, CoverLetter, SubScores
 from job_radar.llm.writer import letter_language, render_text, unsupported_claims
 from job_radar.models import ApplyLink, Country, LinkKind
-from job_radar.scoring import final_score, gate
+from job_radar.notify.messages import Match, card_html, digest_html
+from job_radar.scoring import final_score, gate, permit_flag
 from job_radar.textutil import fold
 
 from .conftest import NOW, make_assessment, make_job
@@ -45,6 +46,8 @@ def _cand(**kw) -> Candidate:
     cand.job.country = cand.job.country or (
         Country.TR
         if any(x in fold(cand.job.location) for x in ("istanbul", "izmir", "turkiye"))
+        else Country.DK
+        if "copenhagen" in fold(cand.job.location)
         else Country.NL
     )
     return cand
@@ -129,3 +132,26 @@ def test_letter_language_and_claim_check(settings, profile):
     bad = unsupported_claims(letter, fold(profile.cv_text))
     assert bad == ["Led a team of 10"]
     assert render_text(letter, "Test Candidate").endswith("Kind regards,\nTest Candidate")
+
+
+@pytest.mark.parametrize(
+    ("location", "needs", "visa", "expected"),
+    [
+        ("Copenhagen", True, "offered", "✅ offers"),
+        ("Copenhagen", True, "not_offered", "⛔ no visa"),
+        ("Copenhagen", True, "not_mentioned", "not mentioned"),
+        ("Copenhagen", None, "not_offered", None),
+        ("Amsterdam", True, "not_offered", None),
+    ],
+)
+def test_danish_permit_flag(profile, location, needs, visa, expected):
+    profile.needs_sponsorship_dk = needs
+    a, cand = make_assessment(visa_sponsorship=visa), _cand(location=location)
+    flag = permit_flag(a, cand, profile)
+    if expected is None:
+        assert flag is None
+        return
+    assert expected in flag
+    m = Match(cand, a, 80, permit=flag)
+    assert flag in card_html(m, NOW) and flag in digest_html([m], NOW)
+    assert "sponsorship_dk" not in profile.as_prompt_block()
