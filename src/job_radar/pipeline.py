@@ -28,8 +28,10 @@ from .llm.writer import LetterWriter
 from .models import Country, Job, utcnow
 from .notify.messages import (
     Match,
+    by_country,
     card_html,
     card_keyboard,
+    country_header_html,
     digest_html,
     digest_keyboard,
     summary_html,
@@ -58,6 +60,9 @@ class RunStats:
     alerts: list[str] = field(default_factory=list)  # need your action: shown first, with ❗
     drop_reasons: Counter = field(default_factory=Counter)
     sources: list[SourceResult] = field(default_factory=list)
+    countries: list[Country] = field(default_factory=list)  # searched in this run
+    country_top: Counter = field(default_factory=Counter)
+    country_good: Counter = field(default_factory=Counter)
     inbox_files: list[Path] = field(default_factory=list)  # ingested taps, delete after saving
 
     def alert(self, msg: str) -> None:
@@ -84,6 +89,10 @@ class RunStats:
             "cost": round(self.cost, 4),
             "problems": self.problems,
             "alerts": self.alerts,
+            "by_country": {
+                c.value: {"top": self.country_top[c], "good": self.country_good[c]}
+                for c in self.countries
+            },
             "drop_reasons": dict(self.drop_reasons.most_common(15)),
             "sources": {
                 r.name: {
@@ -103,12 +112,18 @@ class RunStats:
 
 
 class TelegramNotifier:
-    def __init__(self, tg: Telegram, db: DB):
+    def __init__(self, tg: Telegram, db: DB, letters: bool = True):
         self.tg = tg
         self.db = db
+        self.letters = letters  # False: no ✍️ buttons
+
+    async def country(self, country: Country, tops: int, goods: int) -> None:
+        await self.tg.send_message(country_header_html(country, tops, goods))
 
     async def top(self, m: Match, now: datetime) -> None:
-        mid = await self.tg.send_message(card_html(m, now), buttons=card_keyboard(m))
+        mid = await self.tg.send_message(
+            card_html(m, now, self.letters), buttons=card_keyboard(m, self.letters)
+        )
         self.db.record_notification(m.uid, "card", mid)
         if m.letter_text:
             await self.tg.send_message(m.letter_text, html=False, reply_to=mid)
@@ -118,7 +133,9 @@ class TelegramNotifier:
             )
 
     async def digest(self, items: list[Match], now: datetime) -> None:
-        mid = await self.tg.send_message(digest_html(items, now), buttons=digest_keyboard(items))
+        mid = await self.tg.send_message(
+            digest_html(items, now, self.letters), buttons=digest_keyboard(items, self.letters)
+        )
         for m in items:
             self.db.record_notification(m.uid, "digest", mid)
 
@@ -133,12 +150,16 @@ def _plain(text: str) -> str:
 class ConsoleNotifier:
     """Dry runs: print what would be sent; PDFs are written to out/."""
 
-    def __init__(self, console: Console):
+    def __init__(self, console: Console, letters: bool = True):
         self.console = console
+        self.letters = letters
+
+    async def country(self, country: Country, tops: int, goods: int) -> None:
+        self.console.rule("[bold]" + _plain(country_header_html(country, tops, goods)))
 
     async def top(self, m: Match, now: datetime) -> None:
         self.console.rule(f"[bold]TOP MATCH {m.score}/100")
-        self.console.print(_plain(card_html(m, now)), markup=False, highlight=False)
+        self.console.print(_plain(card_html(m, now, self.letters)), markup=False, highlight=False)
         link = best_apply_link(m.cand.job)
         self.console.print(f"⚡ Quick apply → {link.url}  [{link.kind.value}]", markup=False)
         if m.letter_text:
@@ -150,7 +171,9 @@ class ConsoleNotifier:
 
     async def digest(self, items: list[Match], now: datetime) -> None:
         self.console.rule("[bold]GOOD MATCHES")
-        self.console.print(_plain(digest_html(items, now)), markup=False, highlight=False)
+        self.console.print(
+            _plain(digest_html(items, now, self.letters)), markup=False, highlight=False
+        )
         for i, m in enumerate(items, 1):
             self.console.print(f"⚡ Apply {i} → {best_apply_link(m.cand.job).url}", markup=False)
 
@@ -406,10 +429,12 @@ async def run(
     letters: bool = True,
     console: Console | None = None,
     inbox_dir: Path | None = None,
+    lookback_hours: int | None = None,
 ) -> RunStats:
+    letters = letters and settings.letters_enabled
     console = console or Console()
     now = utcnow()
-    stats = RunStats()
+    stats = RunStats(countries=[c for c in Country if c in settings.countries])
     run_id = db.start_run(dry_run)
     last = db.last_success_started_at()
     since = (
@@ -417,6 +442,8 @@ async def run(
         if last
         else now - timedelta(hours=settings.first_run_lookback_hours)
     )
+    if lookback_hours:
+        since = now - timedelta(hours=lookback_hours)
     claude = Claude(settings.llm, db, secrets.anthropic_api_key)
     out_dir = (
         root / "out" / now.astimezone(ZoneInfo(settings.notify.timezone)).strftime("%Y-%m-%d_%H%M")
@@ -425,14 +452,14 @@ async def run(
     try:
         async with make_client() as http:
             if dry_run:
-                notifier: TelegramNotifier | ConsoleNotifier = ConsoleNotifier(console)
+                notifier: TelegramNotifier | ConsoleNotifier = ConsoleNotifier(console, letters)
             else:
                 if not (secrets.telegram_bot_token and secrets.telegram_chat_id):
                     raise RuntimeError(
                         "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID missing (or use --dry-run)"
                     )
                 tg = Telegram(http, secrets.telegram_bot_token, secrets.telegram_chat_id)
-                notifier = TelegramNotifier(tg, db)
+                notifier = TelegramNotifier(tg, db, letters)
                 try:
                     if inbox_dir:  # taps arrive through the webhook (instant.py)
                         stats.feedback, stats.inbox_files = ingest_inbox(Inbox(inbox_dir), db)
@@ -490,10 +517,12 @@ async def run(
 
             tops = [m for m in matches if m.score >= settings.thresholds.top]
             all_goods = [m for m in matches if m.score < settings.thresholds.top]
-            goods = all_goods[: settings.notify.max_digest_items]
-            for m in all_goods[settings.notify.max_digest_items :]:
-                db.update_job(m.uid, status=LOW, reason="digest list was full")
-            requested = _requested_letters(db, rules, index, now) if not dry_run else []
+            goods: list[Match] = []
+            for ms in by_country(all_goods).values():
+                goods += ms[: settings.notify.max_digest_items]
+                for m in ms[settings.notify.max_digest_items :]:
+                    db.update_job(m.uid, status=LOW, reason="digest list was full")
+            requested = _requested_letters(db, rules, index, now) if letters and not dry_run else []
             if letters and (tops or requested):
                 writer = LetterWriter(claude, settings, profile)
                 n = (
@@ -505,15 +534,25 @@ async def run(
                 await _write_letters(tops[:n] + requested, writer, profile, out_dir, now, db, stats)
                 db.mark_letter_requests_done([m.uid for m in requested])
 
-            for m in tops + requested:
+            for m in requested:
                 await notifier.top(m, now)
                 db.update_job(m.uid, status=TOP)
-            stats.top = len(tops)
-            if goods:
-                await notifier.digest(goods, now)
-                for m in goods:
-                    db.update_job(m.uid, status=DIGEST)
-            stats.digest = len(goods)
+            top_groups, good_groups = by_country(tops), by_country(goods)
+            for country in stats.countries:
+                c_tops, c_goods = top_groups.get(country, []), good_groups.get(country, [])
+                stats.country_top[country] = len(c_tops)
+                stats.country_good[country] = len(c_goods)
+                if c_tops:  # the list of good matches already names its country
+                    await notifier.country(country, len(c_tops), len(c_goods))
+                for m in c_tops:
+                    await notifier.top(m, now)
+                    db.update_job(m.uid, status=TOP)
+                if c_goods:
+                    await notifier.digest(c_goods, now)
+                    for m in c_goods:
+                        db.update_job(m.uid, status=DIGEST)
+                db.commit()  # what was sent stays recorded even if a later message fails
+            stats.top, stats.digest = len(tops), len(goods)
             db.commit()
 
             stats.cost = claude.run_cost

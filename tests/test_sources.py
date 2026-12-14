@@ -375,23 +375,51 @@ async def test_quota_sources_can_run_less_often(settings, db):
 
 
 @respx.mock
-async def test_linkedin_graduate_search_params(settings, monkeypatch):
-    """NL runs an internship search and a separate entry-level search that requires a graduate word."""
+async def test_linkedin_search_params_and_turns(settings, monkeypatch):
+    """Countries take turns, and NL/DK search both entry-level jobs and internships."""
+    from job_radar.config import LinkedInSearch
     from job_radar.sources import linkedin
 
     async def no_sleep(_):
         return None
 
+    settings.countries[Country.NL].linkedin_searches.append(
+        LinkedInSearch(location="Netherlands", experience_levels=[3], require="graduate OR trainee")
+    )
     monkeypatch.setattr(linkedin.asyncio, "sleep", no_sleep)
     route = respx.get(url__startswith=linkedin.SEARCH_URL).respond(text="")
     async with httpx.AsyncClient() as http:
         await linkedin.LinkedInSource().fetch(_ctx(settings, http))
-    nl = [
-        dict(c.request.url.params)
-        for c in route.calls
-        if c.request.url.params["location"] == "Netherlands"
+    calls = [dict(c.request.url.params) for c in route.calls]
+    assert len({p["location"] for p in calls[:3]}) == 3  # one search per country before any repeats
+    for place in ("Netherlands", "Denmark"):
+        assert {"1", "2"} <= {p["f_E"] for p in calls if p["location"] == place}
+    required = [p for p in calls if p["f_E"] == "3"]
+    assert required and all(
+        p["keywords"].startswith("(graduate OR trainee) AND (") for p in required
+    )
+
+
+@respx.mock
+async def test_workday_stops_at_bot_check(settings):
+    from job_radar.config import WorkdayBoard
+    from job_radar.sources.ats import ATSSource
+
+    route = respx.post(url__regex=r"https://.*myworkdayjobs\.com/.*").respond(
+        429, headers={"cf-mitigated": "challenge"}
+    )
+    boards = [
+        Company(
+            name=n,
+            ats="workday",
+            workday=WorkdayBoard(host=f"{n}.myworkdayjobs.com", tenant=n, site="x"),
+        )
+        for n in ("one", "two")
     ]
-    assert {p["f_E"] for p in nl} == {"1", "2"}
-    graduate = [p for p in nl if p["f_E"] == "2"]
-    assert graduate and all(p["keywords"].startswith("(graduate OR traineeship") for p in graduate)
-    assert all("AND (" in p["keywords"] for p in graduate)
+    source = ATSSource()
+    async with httpx.AsyncClient() as http:
+        ctx = _ctx(settings, http)
+        ctx.companies = boards
+        assert await source.fetch(ctx) == []
+    assert route.call_count == 1  # no retries, and the second board isn't tried
+    assert source.warnings == ["Workday blocks automated visits, skipped: one, two"]

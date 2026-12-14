@@ -81,7 +81,7 @@ def sample_jobs():
         ),  # gated
         make_job(
             source_id="a:7", title="Junior Data Analyst", company="Eta"
-        ),  # NL junior, not an internship -> dropped
+        ),  # NL junior job -> scored, gated by the fake
         make_job(
             source_id="a:8",
             title="Junior Software Engineer",
@@ -124,7 +124,10 @@ async def fake_write(self, cand, a, now):
 
 
 @pytest.fixture
-def patched(monkeypatch):
+def patched(monkeypatch, settings):
+    settings.letters_enabled = (
+        True  # switched off in config/settings.yaml; the feature is still tested
+    )
     monkeypatch.setattr(pipeline, "build_sources", lambda: [FakeSource(sample_jobs())])
     monkeypatch.setattr(pipeline, "utcnow", lambda: NOW)  # sample jobs are dated relative to NOW
 
@@ -162,20 +165,19 @@ async def test_dry_run_end_to_end(patched, settings, profile, db, tmp_path):
     assert (stats.top, stats.digest, stats.gated, stats.duplicates, stats.filtered) == (
         1,
         1,
+        2,
         1,
-        1,
-        5,
+        4,
     )
     st = _statuses(db)
     assert st["Machine Learning Intern@Acme"] == "top"
     assert st["Machine Learning Intern@Acme B.V."] == "duplicate"
     assert st["Yazılım Mühendisi@Epsilon"] == "digest"
-    assert st["Data Analyst Intern@Zeta"] == "gated"
+    assert st["Data Analyst Intern@Zeta"] == st["Junior Data Analyst@Eta"] == "gated"
     assert (
         st["Data Science Intern@Beta"]
         == st["Senior Data Scientist@Gamma"]
         == st["Data Science Intern@Delta"]
-        == st["Junior Data Analyst@Eta"]
         == st["Junior Software Engineer@Theta"]
         == "filtered"
     )
@@ -199,17 +201,47 @@ async def test_telegram_run_sends_card_letter_pdf_digest_summary(
         tmp_path, settings, profile, secrets, [], db, console=Console(file=io.StringIO())
     )
     texts = [json.loads(c.request.content)["text"] for c in send.calls]
-    assert len(texts) == 4  # card, letter, digest, summary
+    assert len(texts) == 5  # digest (Turkey), then the Netherlands header, card, letter; summary
     # 0.40*85 + 0.25*90 + 0.20*90 + 0.15*80 = 86.5, +3 freshness = 89.5 -> 90
-    assert texts[0].startswith("🔥 <b>90</b>/100")
-    card_markup = json.loads(send.calls[0].request.content)["reply_markup"]["inline_keyboard"]
+    assert texts[2].startswith("🇳🇱 🔥 <b>90</b>/100")
+    card_markup = json.loads(send.calls[2].request.content)["reply_markup"]["inline_keyboard"]
     assert card_markup[0][0]["url"] == "https://job-boards.greenhouse.io/acme/jobs/1"
-    assert texts[1].startswith("Dear Hiring Team at Acme")
-    assert "Good matches" in texts[2] and "Job Radar" in texts[3]
+    assert texts[3].startswith("Dear Hiring Team at Acme")
+    assert "Good matches" in texts[0] and "Job Radar" in texts[4]
     assert doc.call_count == 1
 
     # a second run finds nothing new and sends only the summary
     await pipeline.run(
         tmp_path, settings, profile, secrets, [], db, console=Console(file=io.StringIO())
     )
-    assert send.call_count == 5 and doc.call_count == 1
+    assert send.call_count == 6 and doc.call_count == 1
+
+
+@respx.mock
+async def test_results_grouped_by_country_without_letters(
+    patched, settings, profile, db, tmp_path, monkeypatch
+):
+    settings.letters_enabled = False
+    jobs = [
+        make_job(
+            source_id="b:1", title="Machine Learning Intern", company="Danco", location="Aarhus"
+        ),
+        *sample_jobs(),
+    ]
+    monkeypatch.setattr(pipeline, "build_sources", lambda: [FakeSource(jobs)])
+    api = "https://api.telegram.org/botTOKEN"
+    respx.post(f"{api}/getUpdates").respond(json={"ok": True, "result": []})
+    send = respx.post(f"{api}/sendMessage").respond(json={"ok": True, "result": {"message_id": 1}})
+    secrets = Secrets(anthropic_api_key="test", telegram_bot_token="TOKEN", telegram_chat_id="1001")
+
+    stats = await pipeline.run(
+        tmp_path, settings, profile, secrets, [], db, console=Console(file=io.StringIO())
+    )
+    bodies = [json.loads(c.request.content) for c in send.calls]
+    texts = [b["text"] for b in bodies]
+    assert stats.letters == 0 and len(texts) == 6  # digest, 2 × (country header + card), summary
+    assert texts[0].startswith("📋 🇹🇷 <b>Turkey</b> · <b>Good matches</b> (1)")
+    assert texts[1] == "🇳🇱 <b>NETHERLANDS</b> · 1 top match" and "Acme" in texts[2]
+    assert texts[3] == "🇩🇰 <b>DENMARK</b> · 1 top match" and "Danco" in texts[4]
+    assert "🇩🇰 Denmark: 1 top · 0 good" in texts[5] and "letters" not in texts[5]
+    assert "✍️" not in json.dumps(bodies, ensure_ascii=False)  # no letter buttons or hints

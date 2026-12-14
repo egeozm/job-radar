@@ -28,6 +28,11 @@ def make_client(timeout: float = 25.0) -> httpx.AsyncClient:
     )
 
 
+def bot_check(resp: httpx.Response) -> bool:
+    """True if the site answered with a bot check (Cloudflare challenge). Never worked around."""
+    return resp.headers.get("cf-mitigated") == "challenge"
+
+
 async def request(
     client: httpx.AsyncClient,
     method: str,
@@ -45,6 +50,8 @@ async def request(
         except httpx.TransportError as exc:
             last_exc = exc
         else:
+            if bot_check(resp):
+                return resp  # the site refuses automated visits: retrying would only add load
             if resp.status_code in RETRY_STATUSES and attempt < retries:
                 retry_after = resp.headers.get("retry-after", "")
                 delay = float(retry_after) if retry_after.isdigit() else backoff * (2**attempt)

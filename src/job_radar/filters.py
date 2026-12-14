@@ -17,6 +17,8 @@ from .textutil import fold, norm_company, norm_title
 
 DetectorFactory.seed = 0  # deterministic language detection
 
+OUTSIDE = "location outside your countries"
+
 ATS_SOURCES = {
     "greenhouse",
     "lever",
@@ -66,7 +68,7 @@ class Candidate:
 
 
 # ---------------------------------------------------------------------------
-# Language, Dutch requirement, years of experience
+# Language, required local language, years of experience
 
 
 def detect_language(text: str) -> str | None:
@@ -79,40 +81,55 @@ def detect_language(text: str) -> str | None:
         return None
     if best.prob < 0.55:
         return None
-    return "nl" if best.lang == "af" else best.lang  # short Dutch is often read as Afrikaans
+    # Short Dutch is often read as Afrikaans, and Danish as Norwegian.
+    return {"af": "nl", "no": "da"}.get(best.lang, best.lang)
 
 
-_SENTENCE = re.compile(r"[^.\n;•!?]*\b(?:dutch|nederlands\w*)\b[^.\n;•!?]*", re.IGNORECASE)
-_DUTCH_NEGATIONS = re.compile(
+_NEGATIONS = (
     r"\b(plus|bonus|nice to have|nice-to-have|advantage|not required|not necessary|not a must|no need|"
     r"not needed|preferred|preferably|beneficial|asset|helpful|appreciated|welcome|willing to learn|"
-    r"learn dutch|optional|is a pro|no dutch|without dutch|don.t need|do not need)\b",
-    re.IGNORECASE,
+    r"learn LANG|optional|is a pro|no LANG|without LANG|don.t need|do not need)\b"
 )
-_DUTCH_REQUIRED = [
-    re.compile(p, re.IGNORECASE)
-    for p in (
-        r"(fluent|fluency|native|proficient|proficiency|excellent|good|strong|perfect|full professional)\s+"
-        r"(?:(?:command|knowledge|skills?)\s+(?:of|in)\s+)?(?:in\s+)?(?:the\s+)?(?:both\s+)?(?:\w+\s+(?:and|&)\s+)?dutch",
-        r"dutch\s+(?:and\s+english\s+)?(?:language\s+)?(?:is|are)\s+(?:required|mandatory|a must|essential|necessary)",
-        r"(?:speak|speaking|spoken|written|verbal|write|read)\s+(?:and\s+\w+\s+)?dutch",
-        r"dutch[\s-]speaking",
-        r"(?:command|mastery)\s+of\s+(?:the\s+)?dutch",
-        r"dutch\s+(?:language\s+)?(?:skills|proficiency|fluency)\s+(?:are\s+|is\s+)?(?:required|essential|a must|needed)",
-        r"\b(?:c1|c2|b2)\b[^.]{0,25}\bdutch\b|\bdutch\b[^.]{0,25}\b(?:c1|c2|b2)\b",
-        r"(?:both|in)\s+dutch\s+(?:and|&)\s+english|english\s+(?:and|&)\s+dutch",
-        r"nederlandse taal|vloeiend nederlands|nederlands en engels",
+_REQUIRED = (
+    r"(fluent|fluency|native|proficient|proficiency|excellent|good|strong|perfect|full professional)\s+"
+    r"(?:(?:command|knowledge|skills?)\s+(?:of|in)\s+)?(?:in\s+)?(?:the\s+)?(?:both\s+)?(?:\w+\s+(?:and|&)\s+)?LANG",
+    r"LANG\s+(?:and\s+english\s+)?(?:language\s+)?(?:is|are)\s+(?:required|mandatory|a must|essential|necessary)",
+    r"(?:speak|speaking|spoken|written|verbal|write|read)\s+(?:and\s+\w+\s+)?LANG",
+    r"LANG[\s-]speaking",
+    r"(?:command|mastery)\s+of\s+(?:the\s+)?LANG",
+    r"LANG\s+(?:language\s+)?(?:skills|proficiency|fluency)\s+(?:are\s+|is\s+)?(?:required|essential|a must|needed)",
+    r"\b(?:c1|c2|b2)\b[^.]{0,25}\bLANG\b|\bLANG\b[^.]{0,25}\b(?:c1|c2|b2)\b",
+    r"(?:both|in)\s+LANG\s+(?:and|&)\s+english|english\s+(?:and|&)\s+LANG",
+)
+# language -> (how it calls itself, extra patterns in that language)
+_LOCAL = {
+    "dutch": (r"nederlands\w*", [r"nederlandse taal|vloeiend nederlands|nederlands en engels"]),
+    "danish": (r"dansk\w*", [r"flydende dansk|dansk og engelsk|dansk i skrift og tale"]),
+}
+
+
+def _language_patterns(lang: str) -> tuple[re.Pattern, re.Pattern, list[re.Pattern]]:
+    own, extra = _LOCAL[lang]
+    flags = re.IGNORECASE
+    return (
+        re.compile(rf"[^.\n;•!?]*\b(?:{lang}|{own})\b[^.\n;•!?]*", flags),
+        re.compile(_NEGATIONS.replace("LANG", lang), flags),
+        [re.compile(p.replace("LANG", lang), flags) for p in (*_REQUIRED, *extra)],
     )
-]
 
 
-def dutch_required(text: str) -> bool:
-    """True when an (English) posting clearly requires Dutch; 'Dutch is a plus' does not count."""
-    for m in _SENTENCE.finditer(text or ""):
+_LANGUAGE_RULES = {lang: _language_patterns(lang) for lang in _LOCAL}
+
+
+def language_required(text: str, lang: str) -> bool:
+    """True when an (English) posting clearly requires `lang` ("dutch" or "danish");
+    "Dutch is a plus" does not count."""
+    sentence_re, negations, required = _LANGUAGE_RULES[lang]
+    for m in sentence_re.finditer(text or ""):
         sentence = m.group(0)
-        if _DUTCH_NEGATIONS.search(sentence):
+        if negations.search(sentence):
             continue
-        if any(p.search(sentence) for p in _DUTCH_REQUIRED):
+        if any(p.search(sentence) for p in required):
             return True
     return False
 
@@ -220,7 +237,7 @@ class Rules:
         job = cand.job
         country = self.resolve_country(job)
         if country is None and not job.extra.get("location_pending"):
-            return "location outside NL/TR"
+            return OUTSIDE
         job.country = country
         cand.role_family = self.role_family(cand.title_norm)
         if not cand.role_family:
@@ -256,7 +273,7 @@ class Rules:
         if job.country is None:
             job.country = self.resolve_country(job)
             if job.country is None:
-                return "location outside NL/TR"
+                return OUTSIDE
         rules = self.settings.countries[job.country]
         hint = job.extra.get("level_hint")
         if hint == "senior":
@@ -266,8 +283,9 @@ class Rules:
         cand.lang = detect_language(job.description)
         if cand.lang and cand.lang not in rules.languages:
             return f"posting in '{cand.lang}' (wanted: {', '.join(rules.languages)})"
-        if not rules.dutch_required_ok and dutch_required(job.description):
-            return "requires Dutch"
+        for lang in rules.reject_required_languages:
+            if language_required(job.description, lang):
+                return f"requires {lang.title()}"
         years = min_years_required(job.description)
         if years is not None and years > rules.max_years:
             return f"asks for {years}+ years of experience"

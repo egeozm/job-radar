@@ -24,8 +24,9 @@ class JobAssessment(BaseModel):
     matched_skills: list[str] = Field(description="At most 8 short items, most important first")
     missing_skills: list[str] = Field(description="At most 8 short items, most important first")
     red_flags: list[str] = Field(description="At most 4 short items; empty if none")
-    posting_language: Literal["en", "nl", "tr", "other"]
+    posting_language: Literal["en", "nl", "da", "tr", "other"]
     dutch_required: bool
+    danish_required: bool = False  # default: assessments saved before Denmark was added
     turkish_required: bool
     level: Literal["intern", "junior", "medior", "senior", "unknown"]
     years_required: int | None = Field(

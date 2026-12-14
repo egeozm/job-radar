@@ -37,6 +37,7 @@ from .notify.telegram import Telegram, mark_pressed, parse_tap
 from .render import render_letter_pdf
 
 TOASTS = {
+    "letters_off": "Cover letters are switched off for now.",
     "letter": "✍️ Writing your cover letter… it arrives in about a minute.",
     "applied": "✅ Marked as applied",
     "like": "👍 Noted. Scoring will learn from this.",
@@ -223,6 +224,9 @@ async def handle_update(
                 await tg.answer_callback(cq["id"])
             return f"{update_id}: not a tap from your chat"
         action, uid, message = tap
+        if action == "letter" and not settings.letters_enabled:  # an old message's ✍️ button
+            await tg.answer_callback(cq["id"], TOASTS["letters_off"])
+            return f"{update_id}: letter {uid} ignored, letters are off"
         now = utcnow()
         record: dict[str, Any] = {
             "update_id": update_id,

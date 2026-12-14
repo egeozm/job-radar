@@ -112,7 +112,9 @@ class JobSpySource(Source):
                 if self.out_of_time(margin=60):
                     self.warn("stopped early to stay within the time budget")
                     return list(found.values())
-                term = f"({or_query(rules.level_terms)}) ({or_query(search_terms(role, country))})"
+                term = or_query(search_terms(role, country))
+                if rules.indeed_level_terms:
+                    term = f"({or_query(rules.level_terms)}) ({term})"
                 try:
                     frame = await asyncio.to_thread(
                         scrape_jobs,

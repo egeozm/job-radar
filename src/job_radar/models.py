@@ -11,8 +11,20 @@ from pydantic import BaseModel, Field
 
 
 class Country(StrEnum):
-    NL = "NL"
     TR = "TR"
+    NL = "NL"
+    DK = "DK"
+
+    @property
+    def label(self) -> str:
+        return COUNTRY_NAMES[self.value]
+
+    @property
+    def flag(self) -> str:
+        return "".join(chr(0x1F1E6 + ord(c) - ord("A")) for c in self.value)
+
+
+COUNTRY_NAMES = {"TR": "Turkey", "NL": "Netherlands", "DK": "Denmark"}
 
 
 class LinkKind(StrEnum):

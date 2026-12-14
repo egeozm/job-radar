@@ -10,7 +10,7 @@ import asyncio
 import html
 import random
 import re
-from itertools import product
+from itertools import chain, product, zip_longest
 from urllib.parse import parse_qs, urlparse
 
 from selectolax.lexbor import LexborHTMLParser as HTMLParser
@@ -95,9 +95,20 @@ class LinkedInSource(Source):
         seconds = max(3600, ctx.lookback_hours * 3600)
         found: dict[str, Job] = {}
         throttled = 0
-        for country, rules in ctx.settings.countries.items():
-            searches = rules.linkedin_searches or [LinkedInSearch(location=rules.linkedin_location)]
-            for role, search in product(ctx.settings.roles, searches):
+        # Take turns between countries: if LinkedIn starts rate-limiting halfway through, every
+        # country has had some searches.
+        per_country = [
+            [
+                (country, rules, search, role)
+                for search, role in product(
+                    rules.linkedin_searches or [LinkedInSearch(location=rules.linkedin_location)],
+                    ctx.settings.roles,
+                )
+            ]
+            for country, rules in ctx.settings.countries.items()
+        ]
+        for turn in zip_longest(*per_country):
+            for country, rules, search, role in filter(None, chain(turn)):
                 keywords = or_query(search_terms(role, country))
                 if search.require:
                     keywords = f"({search.require}) AND ({keywords})"

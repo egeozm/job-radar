@@ -7,13 +7,14 @@ from job_radar.filters import (
     Rules,
     dedupe_batch,
     detect_language,
-    dutch_required,
+    language_required,
     min_years_required,
 )
 from job_radar.models import ApplyLink, Country, LinkKind
 from job_radar.textutil import fold, html_to_text, norm_company, norm_title
 
 from .conftest import (
+    DANISH_DESC,
     DUTCH_DESC,
     ENGLISH_DESC,
     ENGLISH_DESC_NO_YEARS,
@@ -37,6 +38,9 @@ def test_text_normalization():
     ("location", "expected"),
     [
         ("Amsterdam, North Holland, Netherlands", Country.NL),
+        ("Copenhagen, Capital Region of Denmark, Denmark", Country.DK),
+        ("København K", Country.DK),
+        ("Kgs. Lyngby", Country.DK),
         ("Eindhoven", Country.NL),
         ("İstanbul, Türkiye", Country.TR),
         ("Maslak, Istanbul", Country.TR),
@@ -58,20 +62,23 @@ def test_resolve_country(settings, profile, location, expected):
         ("Machine Learning Intern", "Amsterdam", {}, None),
         ("Graduation Internship - Data Science", "Delft", {}, None),
         ("Afstudeerstage Machine Learning", "Eindhoven", {}, None),
-        ("Junior Machine Learning Engineer", "Amsterdam", {}, "not an internship or graduate"),
-        ("Machine Learning Engineer", "Amsterdam", {}, "not an internship or graduate"),
+        ("Junior Machine Learning Engineer", "Amsterdam", {}, None),
+        ("Machine Learning Engineer", "Amsterdam", {}, None),
         ("Graduate Data Scientist", "Utrecht", {}, None),
         ("Software Engineer - New Grad (2027 Start)", "Amsterdam", {}, None),
         ("Data Science Traineeship", "Utrecht", {}, None),
         ("Yazılım Mühendisi", "Ankara", {}, None),  # city is checked once the text is in
         ("Senior Data Scientist", "Amsterdam", {}, "title excluded"),
         ("Medior Data Scientist", "Utrecht", {}, "title excluded"),
+        ("Junior Data Analyst", "Copenhagen, Denmark", {}, None),
+        ("Data Science Intern", "Aarhus", {}, None),
+        ("Senior Data Scientist", "København", {}, "title excluded"),
         ("Software Engineer II", "Amsterdam", {}, "title excluded"),
         ("Data Science Intern", "Istanbul", {}, "excluded for TR"),
         ("Stajyer Yazılım Mühendisi", "İstanbul", {}, "excluded for TR"),
         ("Business Developer", "Amsterdam", {}, "title excluded"),
         ("Account Manager", "Amsterdam", {}, "not a target role"),
-        ("Junior Data Analyst", "Berlin, Germany", {}, "outside NL/TR"),
+        ("Junior Data Analyst", "Berlin, Germany", {}, "outside your countries"),
         ("Data Science Intern", "Amsterdam", {"level_hint": "senior"}, "mid/senior"),
         ("Data Scientist", "Istanbul", {"level_hint": "intern"}, "internships not wanted in TR"),
     ],
@@ -101,6 +108,14 @@ def test_prefilter(settings, profile, title, location, extra, reason):
             ENGLISH_DESC_NO_YEARS + " You have 3+ years of experience with Python.",
             "3+ years",
         ),
+        ("Copenhagen", ENGLISH_DESC, None),
+        ("Aarhus", DANISH_DESC, "posting in 'da'"),
+        (
+            "Copenhagen",
+            ENGLISH_DESC + " You are fluent in Danish and English.",
+            "requires Danish",
+        ),
+        ("Copenhagen", ENGLISH_DESC + " Danish is a plus.", None),
         ("İzmir, Türkiye", TURKISH_DESC, None),
         ("Bornova, İzmir", ENGLISH_DESC_NO_YEARS, None),
         ("Izmir", TURKISH_DESC + " En az 4 yıl deneyimli adaylar.", "4+ years"),
@@ -128,9 +143,10 @@ def test_heuristics():
     assert detect_language(DUTCH_DESC) == "nl"
     assert detect_language(TURKISH_DESC) == "tr"
     assert detect_language(ENGLISH_DESC) == "en"
-    assert dutch_required("You speak Dutch fluently.")
-    assert not dutch_required("We are a Dutch scale-up with an international team.")
-    assert not dutch_required("Nice to have: Dutch language skills.")
+    assert detect_language(DANISH_DESC) == "da"
+    assert language_required("You speak Dutch fluently.", "dutch")
+    assert not language_required("We are a Dutch scale-up with an international team.", "dutch")
+    assert not language_required("Nice to have: Dutch language skills.", "dutch")
     assert min_years_required("Minimum of 5 years' experience; 7 years is a plus") == 5
     assert min_years_required("Yeni mezun veya 0-2 yıl tecrübeli") == 0
     assert min_years_required("We are 10 years old") is None

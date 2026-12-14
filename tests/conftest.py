@@ -29,6 +29,11 @@ DUTCH_DESC = (
     "aan uitdagende projecten met Python en machine learning, en je krijgt veel ruimte om te groeien binnen "
     "onze organisatie. Wat bieden wij? Een goed salaris, flexibele werktijden en een leuk team."
 )
+DANISH_DESC = (
+    "Vi søger en engageret junior data scientist til vores team i Aarhus. Du kommer til at arbejde med "
+    "spændende projekter inden for maskinlæring og dataanalyse, og du får gode muligheder for at udvikle dig "
+    "både fagligt og personligt. Vi tilbyder en attraktiv løn, fleksible arbejdstider og dygtige kolleger."
+)
 TURKISH_DESC = (
     "Ekibimize katılacak junior yazılım mühendisi arıyoruz. Python ve makine öğrenmesi konularında bilgili, "
     "takım çalışmasına yatkın, yeni teknolojileri öğrenmeye istekli adaylar başvurabilir. Yeni mezunlar da "

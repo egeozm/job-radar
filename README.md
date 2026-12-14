@@ -1,23 +1,26 @@
 # Job Radar
 
-Four times a day, Job Radar looks for new **AI/ML, data science/analyst and software jobs**: **internships and graduate roles in the Netherlands** and **junior roles in Turkey** (İzmir or remote). It scores each one against your CV with Claude, writes a tailored cover letter for the best matches, and sends everything to you on **Telegram** with a **⚡ Quick apply** button.
+Four times a day, Job Radar looks for new **AI/ML, data science/analyst and software jobs**: **internships and junior jobs in the Netherlands and Denmark**, and **junior jobs in Turkey** (İzmir or remote). It scores each one against your CV with Claude and sends the matches to you on **Telegram**, grouped by country, with a **⚡ Quick apply** button.
 
-| | Netherlands | Turkey |
-|---|---|---|
-| Posting language | English only (Dutch postings and "Dutch required" are dropped) | English or Turkish |
-| Level | Internships (incl. graduation/thesis) and graduate roles (graduate, new grad, traineeship) | Junior only |
-| Location | Anywhere in NL | On-site/hybrid only in İzmir; elsewhere fully remote only |
-| Experience asked | ≤ 2 years | ≤ 2 years |
-| Cover letter | English | Same language as the posting |
+| | Netherlands | Denmark | Turkey |
+|---|---|---|---|
+| Posting language | English only | English only | English or Turkish |
+| Dropped if required | Dutch or Danish | Dutch or Danish | – |
+| Level | Internships and junior/graduate jobs | Internships and junior/graduate jobs | Junior only |
+| Location | Anywhere | Anywhere | On-site/hybrid only in İzmir; elsewhere fully remote only |
+| Experience asked | ≤ 2 years | ≤ 2 years | ≤ 2 years |
+
+**Cover letters are off** (`letters_enabled: false` in `config/settings.yaml`). With `true`, top matches come with a letter and PDF again, and the ✍️ buttons return.
 
 ## What arrives on Telegram
 
-- **Top match (score ≥ 72):** one card per job, followed by the letter text and the PDF.
-  - The card shows the score and its breakdown, why the job fits, matched and missing skills, red flags, posting age, source, an IND-sponsor badge for NL jobs, and 3 CV tips.
-  - The letter text comes as its own message, so long-press → Copy gives you just the letter.
+Results come one country at a time: 🇹🇷 Turkey, 🇳🇱 Netherlands, 🇩🇰 Denmark. Countries without matches are skipped.
+
+- **Top match (score ≥ 72):** a country header, then one card per job.
+  - The card shows the score and its breakdown, why the job fits, matched and missing skills, red flags, posting age, source, and an IND-sponsor badge for NL jobs.
   - Buttons: **⚡ Quick apply** · ✅ Applied · 👍 · 👎
-- **Good matches (55–71):** one list. Each row has ⚡ Apply, ✍️ Letter (the letter arrives on the next run) and 👎.
-- **Summary:** jobs fetched per source, what was sent, source problems, and Claude spend for the run and the month.
+- **Good matches (55–71):** one list per country (at most 15 jobs). Each job has ⚡ Apply and 👎.
+- **Summary:** after every run: matches per country, jobs fetched per source, source problems, and Claude spend for the run and the month.
 
 **⚡ Quick apply** opens the application form directly. It prefers the company's own form (Greenhouse, Lever, Ashby, SmartRecruiters, Recruitee, Workable, Workday), then the company site, then LinkedIn, then the job board. It never submits anything for you.
 
@@ -32,13 +35,13 @@ collect ─► dedupe ─► free filters ─► full text ─► pre-rank ─�
 - **Sources**
   - LinkedIn: guest search with LinkedIn's experience filter.
   - Indeed and Glassdoor, through JobSpy.
-  - About 45 company career boards (`config/companies.yaml`).
-  - Optional, each needs a key: Adzuna (NL), Jooble (NL+TR), Kariyer.net via Apify. (Google Jobs via SerpAPI is built in but off: it has no NL or Turkey results.)
+  - About 55 company career boards (`config/companies.yaml`). Workday boards (Philips, ING, Shell, …) often answer with a bot check; the tool then stops and reports it.
+  - Optional, each needs a key: Adzuna (NL), Jooble (one key per country), Kariyer.net via Apify. (Google Jobs via SerpAPI is built in but off: it has no NL or Turkey results.)
 - **Free filters:**
   - The country is resolved from cities and aliases.
-  - The title must match a role family, with excludes such as senior, medior, lead, manager, and in Turkey internships. In the Netherlands the title must say it's an internship (intern, internship, stage, afstudeer, thesis, graduation project).
+  - The title must match a role family, with excludes such as senior, medior, lead, manager, and in Turkey internships.
   - The posting language is detected.
-  - Dutch-required and "N+ years" checks.
+  - Dutch/Danish-required and "N+ years" checks.
   - Turkey: jobs clearly based in another city with no mention of remote work are dropped. LinkedIn is searched in İzmir, plus all of Turkey with its Remote filter.
   - Postings older than 14 days are dropped.
 - **Score:** Haiku 5.5 (effort medium) rates four sub-scores, combined with weights:
@@ -47,8 +50,8 @@ collect ─► dedupe ─► free filters ─► full text ─► pre-rank ─�
   - role 20%
   - logistics 15%
 
-  Then it is adjusted: −15 if you need sponsorship and the NL employer is not an IND recognised sponsor, +5 for a dream company, +3 if posted in the last 24h. Claude also extracts the facts used by the **country gate** (language, level, years, Dutch required, work mode and office city), so nothing outside your rules is ever sent.
-- **Letters:** every claim about you must quote your CV, and code checks each quote. A letter with a claim that cannot be matched is regenerated once, then flagged ❗ on the card.
+  Then it is adjusted: −15 if you need sponsorship and the NL employer is not an IND recognised sponsor, +5 for a dream company, +3 if posted in the last 24h. Claude also extracts the facts used by the **country gate** (language, level, years, Dutch/Danish required, work mode and office city), so nothing outside your rules is ever sent.
+- **Letters** (when switched on): every claim about you must quote your CV, and code checks each quote. A letter with a claim that cannot be matched is regenerated once, then flagged ❗ on the card.
 
 ## Setup (one time)
 
@@ -67,7 +70,7 @@ cp .env.example .env        # then fill in the keys (see below)
      ```
 3. **Optional sources** (each is skipped without its key):
    - **Adzuna:** developer.adzuna.com, gives `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`.
-   - **Jooble:** one key per country site: request `JOOBLE_KEY_NL` at nl.jooble.org/api/about and `JOOBLE_KEY_TR` at tr.jooble.org/api/about. A key from jooble.org only covers the US/global index.
+   - **Jooble:** one key per country site: request `JOOBLE_KEY_NL` at nl.jooble.org/api/about `JOOBLE_KEY_TR` at tr.jooble.org/api/about and `JOOBLE_KEY_DK` at dk.jooble.org/api/about. A key from jooble.org only covers the US/global index.
    - **SerpAPI:** serpapi.com, `SERPAPI_KEY`. Off by default: Google for Jobs returns nothing for the Netherlands and SerpAPI doesn't support Turkey.
    - **Apify:** apify.com, `APIFY_TOKEN`, for Kariyer.net. About $1.5 per 1,000 jobs, usually within the free credit.
 4. **Your profile:**
@@ -127,7 +130,7 @@ Kariyer.net (paid per result) runs only twice a day, and Jooble at most every 3 
 
 Telegram sends every button tap straight to the `job-radar-taps` service (`job-radar serve`, see `src/job_radar/instant.py`):
 
-- **✍️ Letter:** the cover letter is written and sent right away as a card with the letter and its PDF (about a minute).
+- **✍️ Letter** (when letters are switched on): the cover letter is written and sent right away as a card with the letter and its PDF (about a minute).
 - **✅ / 👍 / 👎:** acknowledged at once, and the button gets a ✔.
 
 Each tap is saved as a JSON file in the bucket's `inbox/` folder. The next scheduled run records those in `jobs.db` (feedback, letters, Claude spend) and then deletes them. The service only reads a copy of `jobs.db`, so it never clashes with a run. Requests must carry `TELEGRAM_WEBHOOK_SECRET` (in `.env`), which Telegram sends with each tap.
@@ -145,7 +148,7 @@ While the webhook is on, `job-radar telegram-setup` can't read messages; switch 
 
 ## Configuration
 
-- **`config/settings.yaml`:** country rules, role titles (EN/TR), excluded titles, thresholds (top 72 / digest 55, 40 jobs scored and 8 letters per run), score weights, models and effort, the monthly budget, and sources on/off.
+- **`config/settings.yaml`:** country rules, role titles (EN/TR), excluded titles, thresholds (top 72 / digest 55, 100 jobs scored and 8 letters per run), score weights, models and effort, the monthly budget, and sources on/off.
 - **`config/companies.yaml`:** employers whose own career boards are searched.
   - Add one with `name` and `countries` (and ideally `careers_url`), then run `uv run job-radar discover-ats`.
   - Add `dream: true` for a small bonus.
@@ -156,7 +159,7 @@ While the webhook is on, `job-radar telegram-setup` can't read messages; switch 
 | command | what it does |
 |---|---|
 | `job-radar init --cv FILE` | draft `profile/profile.yaml` from your CV |
-| `job-radar run [--dry-run] [--limit N] [--sources a,b] [--no-letters]` | one hunt |
+| `job-radar run [--dry-run] [--limit N] [--sources a,b] [--no-letters] [--lookback-hours N] [--recheck]` | one hunt; `--recheck` re-applies the filters to jobs dropped earlier, useful after a rule change |
 | `job-radar doctor` | check settings, profile, keys and every source |
 | `job-radar telegram-setup` | find your chat id, save it, send a test message |
 | `job-radar discover-ats [--seed] [--all]` | find each employer's job board |
@@ -167,7 +170,7 @@ While the webhook is on, `job-radar telegram-setup` can't read messages; switch 
 ## Cost
 
 - **Scoring with Claude Haiku 5.5:** under $0.001 per job, so about $1 a month.
-- **Letters with Claude Opus 5.5:** about $0.10 each. At 4–6 letters a day that is roughly **$12–18/month**.
+- **Letters with Claude Opus 5.5** (off now): about $0.10 each. At 4–6 letters a day that is roughly **$12–18/month**.
 - **Budget guard:** caps the total at $40 a month.
 - **Everything else** stays within free tiers.
 

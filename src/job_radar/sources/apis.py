@@ -1,4 +1,4 @@
-"""Official job-search APIs: Adzuna (NL), Jooble (NL+TR), Google Jobs via SerpAPI, Kariyer.net via Apify."""
+"""Official job-search APIs: Adzuna (NL), Jooble (one key per country), Google Jobs via SerpAPI, Kariyer.net via Apify."""
 
 from __future__ import annotations
 
@@ -91,8 +91,8 @@ class JoobleSource(Source):
 
     def check(self, ctx: SourceContext) -> str | None:
         reason = super().check(ctx)
-        if not reason and not (ctx.secrets.jooble_key_nl or ctx.secrets.jooble_key_tr):
-            reason = "no JOOBLE_KEY_NL / JOOBLE_KEY_TR set"
+        if not reason and not any(ctx.secrets.jooble_key(c) for c in ctx.settings.countries):
+            reason = "no JOOBLE_KEY_<country> set"
         return reason
 
     async def fetch(self, ctx: SourceContext) -> list[Job]:

@@ -28,10 +28,9 @@ from .config import (
 )
 from .db import DB
 from .http import make_client, request, short_error
-from .models import Country
 
 app = typer.Typer(
-    help="Job Radar: junior AI/ML, data & software jobs in NL and TR, scored by Claude, sent to Telegram.",
+    help="Job Radar: junior AI/ML, data & software jobs in TR, NL and DK, scored by Claude, sent to Telegram.",
     no_args_is_help=True,
     add_completion=False,
 )
@@ -106,11 +105,21 @@ def run(
     ),
     sources: str | None = typer.Option(None, help="Only these sources, comma-separated"),
     no_letters: bool = typer.Option(False, "--no-letters", help="Skip cover letters"),
+    recheck: bool = typer.Option(
+        False,
+        "--recheck",
+        help="Re-apply the filters to jobs they dropped earlier (after a rule change)",
+    ),
+    lookback_hours: int | None = typer.Option(
+        None, help="Search this many hours back instead of since the last run"
+    ),
 ) -> None:
     """Hunt once: collect, filter, score, write letters, notify."""
     root = _root()
     settings, profile, secrets = load_settings(root), load_profile(root), Secrets.from_env()
     db = DB(_db_path(root, dry_run))
+    if recheck:
+        console.print(f"Re-checking {db.forget_filtered()} jobs the filters dropped earlier.")
     try:
         stats = asyncio.run(
             pipeline.run(
@@ -124,6 +133,7 @@ def run(
                 limit=limit,
                 only_sources=set(sources.split(",")) if sources else None,
                 letters=not no_letters,
+                lookback_hours=lookback_hours,
                 console=console,
                 inbox_dir=Path(inbox) if (inbox := os.environ.get("JOB_RADAR_INBOX")) else None,
             )
@@ -458,7 +468,7 @@ def doctor() -> None:
                 add("Adzuna", r.status_code == 200, f"HTTP {r.status_code}")
             else:
                 add("Adzuna", None, "no key (optional)")
-            for country in (Country.NL, Country.TR):
+            for country in settings.countries:
                 key = secrets.jooble_key(country)
                 if not key:
                     add(f"Jooble {country.value}", None, "no key (optional)")

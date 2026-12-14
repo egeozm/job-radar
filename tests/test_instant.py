@@ -151,3 +151,20 @@ async def test_run_reads_inbox_instead_of_get_updates(patched, settings, profile
     assert get_updates.call_count == 0
     assert stats.feedback == 1 and stats.inbox_files == [inbox_dir / "700.json"]
     assert [r["action"] for r in db.conn.execute("SELECT action FROM feedback")] == ["dislike"]
+
+
+@respx.mock
+async def test_old_letter_button_when_letters_are_off(patched, settings, profile, tmp_path):  # noqa: F811
+    send, _, answer, _ = _mock_telegram()
+    settings.letters_enabled = False
+    inbox = Inbox(tmp_path / "state" / "inbox")
+    await handle_update(
+        _tap(800, "w:abc123"),
+        settings=settings,
+        profile=profile,
+        secrets=SECRETS,
+        state_dir=tmp_path / "state",
+        inbox=inbox,
+    )
+    assert "switched off" in json.loads(answer.calls[0].request.content)["text"]
+    assert send.call_count == 0 and inbox.items() == []

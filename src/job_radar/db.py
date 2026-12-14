@@ -194,6 +194,10 @@ class DB:
         ).fetchall()
         return [Job.model_validate_json(r["job_json"]) for r in rows if r["job_json"]]
 
+    def forget_filtered(self) -> int:
+        """Forget jobs dropped by the filters, so the current rules judge them if they show up again."""
+        return self.conn.execute("DELETE FROM jobs WHERE status=?", (FILTERED,)).rowcount
+
     def bump_attempts(self, uid: str) -> None:
         self.conn.execute("UPDATE jobs SET attempts=attempts+1 WHERE uid=?", (uid,))
 

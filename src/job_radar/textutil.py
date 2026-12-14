@@ -24,6 +24,10 @@ _TR_MAP = str.maketrans(
         "ö": "o",
         "Ü": "u",
         "ü": "u",
+        "Ø": "o",  # Danish: not decomposed by NFKD
+        "ø": "o",
+        "Æ": "ae",
+        "æ": "ae",
     }
 )
 

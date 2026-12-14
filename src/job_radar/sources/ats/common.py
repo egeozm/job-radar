@@ -11,6 +11,10 @@ _COUNTRY_NAMES = {
     "netherlands": Country.NL,
     "the netherlands": Country.NL,
     "nederland": Country.NL,
+    "dk": Country.DK,
+    "dnk": Country.DK,
+    "denmark": Country.DK,
+    "danmark": Country.DK,
     "tr": Country.TR,
     "tur": Country.TR,
     "turkey": Country.TR,
@@ -20,7 +24,7 @@ _COUNTRY_NAMES = {
 
 
 def country_from(value: str | None) -> Country | None:
-    """Map an ISO code or country name to NL/TR (anything else -> None)."""
+    """Map an ISO code or country name to NL/TR/DK (anything else -> None)."""
     if not value:
         return None
     return _COUNTRY_NAMES.get(fold(value))

@@ -4,28 +4,22 @@
 countries:
   NL:
     languages: [en]                 # keep English postings only
-    levels: [intern, junior]        # internships and graduate roles (Claude's assessment)
+    levels: [intern, junior]        # internships and junior/graduate jobs (Claude's assessment)
     max_years: 2                    # drop postings asking for more years of experience
-    dutch_required_ok: false        # drop English postings that require Dutch
+    reject_required_languages: [dutch, danish]   # drop English postings that require one of these
     letter_language: en             # cover letters always in English
     exclude_title_patterns: []
-    # The title must say it's an internship (incl. graduation/thesis internships) or a graduate role
-    # (graduate, new grad, traineeship: Dutch graduate programmes are called traineeships).
-    title_must_match:
-      - '\b(intern|interns|internship|internships|stage|stagiair\w*|afstudeer\w*|thesis|graduation (project|assignment|internship))\b'
-      - '\b(graduates?|new grads?|trainee|trainees|traineeships?)\b'
-    title_must_match_reason: "not an internship or graduate role (NL)"
-    level_terms: [intern, internship, "graduation internship", "thesis internship", graduate, traineeship]
+    level_terms: [intern, internship, "graduation internship", "thesis internship", graduate, traineeship,
+                  trainee, junior, "entry level"]
     linkedin_location: Netherlands
-    linkedin_experience_levels: [1]      # 1 = Internship
-    linkedin_searches:
-      - {location: Netherlands}
-      # Graduate roles: Entry level (2), with a graduate word required in the search.
-      - {location: Netherlands, experience_levels: [2], require: 'graduate OR traineeship OR trainee OR "new grad"'}
+    linkedin_searches:                   # LinkedIn levels: 1 = Internship, 2 = Entry level
+      - {location: Netherlands, experience_levels: [2]}
+      - {location: Netherlands, experience_levels: [1]}
     indeed_country: netherlands
+    indeed_level_terms: false       # many junior-friendly jobs never say "junior"; Claude judges the level
     google_location: Netherlands
     google_gl: nl
-    google_level_query: "(internship OR intern OR graduate OR traineeship)"
+    google_level_query: "(internship OR graduate OR traineeship OR junior)"
     jooble_location: Nederland
     adzuna_country: nl
     country_aliases: [netherlands, nederland, holland, "the netherlands", nl]
@@ -36,11 +30,36 @@ countries:
              Wageningen, Rijswijk, Zoetermeer, Capelle aan den IJssel, Dordrecht, Alkmaar, Best, Helmond,
              Nieuwegein, Houten, Leidschendam, Noordwijk, Oss, Roermond, Hengelo, Ede, Barendrecht]
 
+  DK:                               # same rules as NL
+    languages: [en]                 # keep English postings only
+    levels: [intern, junior]
+    max_years: 2
+    reject_required_languages: [dutch, danish]
+    letter_language: en
+    level_terms: [intern, internship, "thesis internship", "student assistant", graduate, trainee,
+                  junior, "entry level"]
+    linkedin_location: Denmark
+    linkedin_searches:
+      - {location: Denmark, experience_levels: [2]}
+      - {location: Denmark, experience_levels: [1]}
+    indeed_country: denmark
+    indeed_level_terms: false       # with level words Indeed finds nothing in Denmark (tested Dec 2026)
+    google_location: Denmark
+    google_gl: dk
+    google_level_query: "(internship OR graduate OR trainee OR junior)"
+    jooble_location: Danmark
+    country_aliases: [denmark, danmark, "copenhagen area", "copenhagen metropolitan area", dk]
+    cities: [Copenhagen, København, Kobenhavn, Frederiksberg, Aarhus, Århus, Odense, Aalborg, Ålborg, Esbjerg,
+             Randers, Kolding, Horsens, Vejle, Roskilde, Herning, Silkeborg, Hørsholm, Helsingør, Næstved,
+             Fredericia, Viborg, Køge, Holstebro, Taastrup, Slagelse, Hillerød, Sønderborg, Svendborg,
+             "Kongens Lyngby", Lyngby, Ballerup, Herlev, Glostrup, Gladsaxe, Søborg, Bagsværd, Måløv,
+             Hellerup, Gentofte, Hvidovre, Brøndby, Albertslund, Kastrup, Billund, Nordborg, Bjerringbro,
+             Kalundborg, Allerød, Birkerød, Farum, Virum, Skanderborg, Struer, Ørestad, Nordhavn]
+
   TR:
     languages: [en, tr]             # English or Turkish postings
     levels: [junior]                # junior only, no internships
     max_years: 2
-    dutch_required_ok: true
     letter_language: auto           # letter in the posting's language (EN or TR)
     exclude_title_patterns:
       - '\b(intern|interns|internship|stajyer|staj|stajer|staj programi)\b'
@@ -97,7 +116,7 @@ roles:
     search_terms_tr: ["yazılım mühendisi", "yazılım geliştirici"]
     google_query: '"software engineer" OR "backend developer"'
 
-# Titles dropped in every country (Turkey also drops internships; NL keeps only internships).
+# Titles dropped in every country (Turkey also drops internships).
 exclude_title_patterns:
   - '\b(senior|snr|sr|medior|mid level|mid senior|lead|principal|staff|head|chief|manager|director|vp|architect|expert|kidemli)\b'
   - '\b(ii|iii|iv)\b'
@@ -105,9 +124,9 @@ exclude_title_patterns:
   - '\b(sales\w*|account (executive|manager)|business develop\w*|recruit\w*|marketing|teacher|ogretmen|nurse|driver|warehouse|technician)\b'
 
 thresholds:
-  top: 72                   # card + cover letter + PDF (calibrated for Haiku scoring)
-  digest: 55                # compact list with ⚡ Apply / ✍️ Letter buttons
-  max_scored_per_run: 40    # jobs sent to Claude per run (best pre-ranked first)
+  top: 72                   # one card per job (calibrated for Haiku scoring)
+  digest: 55                # compact list per country with ⚡ Apply buttons
+  max_scored_per_run: 100   # jobs sent to Claude per run (best pre-ranked first)
   max_letters_per_run: 8
   max_age_days: 14
   max_detail_fetches: 60
@@ -142,13 +161,14 @@ sources:
   indeed: {enabled: true, results_per_query: 40}
   glassdoor: {enabled: false, results_per_query: 30}
   adzuna: {enabled: true, results_per_query: 50}
-  # Keys are per country site: request one at nl.jooble.org/api/about and one at tr.jooble.org/api/about.
-  # Free plan: 100 requests/day per key. Each search = 1 request, × 4 runs a day (NL 13 → 52, TR 20 → 80).
+  # Keys are per country site: request them at nl., tr. and dk.jooble.org/api/about.
+  # A country without a key is skipped.
+  # Free plan: 100 requests/day per key. Each search = 1 request, × 4 runs a day (NL 19 → 76, TR 20 → 80, DK 18 → 72).
   jooble:
     enabled: true
     min_hours_between_runs: 3   # extra manual runs can't push a key past 100 requests/day
     results_per_query: 50
-    hosts: {NL: nl.jooble.org, TR: tr.jooble.org}
+    hosts: {NL: nl.jooble.org, TR: tr.jooble.org, DK: dk.jooble.org}
     # Jooble matches keywords loosely, so plain role searches return no NL internships.
     # These phrases were tested on nl.jooble.org (Nov 2026). TR uses the role search terms.
     queries:
@@ -166,6 +186,31 @@ sources:
         - graduate AI
         - traineeship data
         - traineeship IT
+        - junior data scientist
+        - junior data analyst
+        - junior software engineer
+        - junior software developer
+        - junior machine learning
+        - junior AI engineer
+      DK:
+        - AI internship
+        - data science internship
+        - data analyst intern
+        - software engineering internship
+        - machine learning internship
+        - praktik data
+        - student assistant data
+        - student assistant software
+        - graduate data
+        - graduate software engineer
+        - graduate programme IT
+        - junior data scientist
+        - junior data analyst
+        - junior software engineer
+        - junior software developer
+        - junior machine learning
+        - junior AI engineer
+        - data scientist
   # Off: Google for Jobs returns nothing for the Netherlands and SerpAPI doesn't support Turkey (tested Nov 2026).
   google_jobs: {enabled: false, max_searches_per_run: 2, reserve: 10}
   kariyer_apify:
@@ -178,7 +223,10 @@ sources:
 notify:
   summary: always        # always | on_change (only when something was sent, or a problem/alert)
   timezone: Europe/Amsterdam
-  max_digest_items: 15
+  max_digest_items: 15   # per country
+
+# Cover letters. Off: no letters are written and the ✍️ buttons disappear. Set to true to get them back.
+letters_enabled: false
 
 lookback_margin_hours: 2
 first_run_lookback_hours: 72

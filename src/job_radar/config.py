@@ -41,7 +41,8 @@ class CountryRules(BaseModel):
     languages: list[str]  # posting languages to keep (ISO 639-1)
     levels: list[str]  # allowed levels after Claude's assessment
     max_years: int = 2
-    dutch_required_ok: bool = False
+    # Drop postings that require one of these languages ("dutch", "danish").
+    reject_required_languages: list[str] = Field(default_factory=list)
     letter_language: str = "en"  # "en" or "auto" (= posting language)
     exclude_title_patterns: list[str] = Field(default_factory=list)
     title_must_match: list[str] = Field(default_factory=list)  # empty = no requirement
@@ -58,6 +59,9 @@ class CountryRules(BaseModel):
     linkedin_experience_levels: list[int] = Field(default_factory=lambda: [2])
     indeed_country: str
     indeed_location: str = ""
+    indeed_level_terms: bool = (
+        True  # False: search role titles only, without "junior"/"intern" words
+    )
     google_location: str
     google_gl: str
     google_level_query: str = "junior"
@@ -138,6 +142,7 @@ class Settings(BaseModel):
     llm: LLMSettings = Field(default_factory=LLMSettings)
     sources: dict[str, SourceSettings] = Field(default_factory=dict)
     notify: NotifySettings = Field(default_factory=NotifySettings)
+    letters_enabled: bool = True  # False: no cover letters and no ✍️ buttons
     lookback_margin_hours: int = 2
     first_run_lookback_hours: int = 48
     prune_after_days: int = 45
@@ -276,6 +281,7 @@ class Secrets(BaseModel):
     adzuna_app_key: str | None = None
     jooble_key_nl: str | None = None
     jooble_key_tr: str | None = None
+    jooble_key_dk: str | None = None
     serpapi_key: str | None = None
     apify_token: str | None = None
 
@@ -288,4 +294,4 @@ class Secrets(BaseModel):
         return cls(**{field: get(field.upper()) for field in cls.model_fields})
 
     def jooble_key(self, country: Country) -> str | None:
-        return self.jooble_key_nl if country == Country.NL else self.jooble_key_tr
+        return getattr(self, f"jooble_key_{country.value.lower()}", None)

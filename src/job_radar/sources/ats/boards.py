@@ -5,12 +5,13 @@ Each fetcher returns every open posting of one company; the pipeline filters by 
 
 from __future__ import annotations
 
+import asyncio
 from urllib.parse import quote
 
 import httpx
 
 from ...config import Company
-from ...http import request
+from ...http import bot_check, request
 from ...models import ApplyLink, Job, LinkKind
 from ...textutil import html_to_text, parse_epoch_ms, parse_iso, parse_relative
 from .common import country_from, level_hint
@@ -18,6 +19,10 @@ from .common import country_from, level_hint
 
 class BoardNotFound(Exception):
     pass
+
+
+class BotCheck(Exception):
+    """The site asks visitors to prove they are human, so this tool stops there."""
 
 
 def _raise_for(resp: httpx.Response, what: str) -> None:
@@ -341,6 +346,9 @@ DEFAULT_WORKDAY_SEARCHES = [
 ]
 
 
+WORKDAY_PAUSE = 1.0  # seconds between requests: Workday answers bursts with HTTP 429
+
+
 def _workday_base(company: Company) -> tuple[str, str]:
     wd = company.workday
     assert wd is not None
@@ -363,7 +371,12 @@ async def fetch_workday(http: httpx.AsyncClient, company: Company) -> list[Job]:
                 json={"appliedFacets": {}, "limit": 20, "offset": offset, "searchText": term},
                 headers={"Accept": "application/json", "Content-Type": "application/json"},
             )
+            if bot_check(resp):
+                if jobs:
+                    return list(jobs.values())  # keep what we have
+                raise BotCheck("the site blocks automated visits")
             _raise_for(resp, f"workday board {company.workday.host}/{company.workday.site}")
+            await asyncio.sleep(WORKDAY_PAUSE)
             data = resp.json()
             postings = data.get("jobPostings") or []
             for p in postings:

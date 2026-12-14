@@ -15,24 +15,25 @@ from .schemas import JobAssessment
 
 PROMPTS = Path(__file__).parent / "prompts"
 LEVEL_NAMES = {"intern": "internships", "junior": "junior/graduate roles"}
-LANG_NAMES = {"en": "English", "tr": "Turkish", "nl": "Dutch"}
+LANG_NAMES = {"en": "English", "tr": "Turkish", "nl": "Dutch", "da": "Danish"}
 
 
 def targets_text(settings: Settings) -> str:
     roles = ", ".join(r.label for r in settings.roles)
     lines = [f"- Role families: {roles}."]
     for country, rules in settings.countries.items():
-        name = "the Netherlands" if country == Country.NL else "Turkey"
+        name = "the Netherlands" if country == Country.NL else country.label
         levels = " or ".join(LEVEL_NAMES.get(level, level) for level in rules.levels)
         langs = " or ".join(LANG_NAMES.get(lang, lang) for lang in rules.languages)
-        dutch = "" if rules.dutch_required_ok else "; Dutch must not be required"
+        barred = " or ".join(x.title() for x in rules.reject_required_languages)
+        barred = f"; {barred} must not be required" if barred else ""
         where = (
             f"; on-site/hybrid only in {rules.onsite_cities[0]}, elsewhere fully remote only"
             if rules.onsite_cities
             else ""
         )
         lines.append(
-            f"- In {name}: {levels}{where}; postings in {langs}{dutch}; at most {rules.max_years} years of experience asked."
+            f"- In {name}: {levels}{where}; postings in {langs}{barred}; at most {rules.max_years} years of experience asked."
         )
     return "\n".join(lines)
 

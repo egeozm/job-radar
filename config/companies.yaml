@@ -107,6 +107,7 @@ companies:
 - name: Databricks
   countries:
   - NL
+  - DK
   ats: greenhouse
   slug: databricks
 - name: Catawiki
@@ -660,3 +661,59 @@ companies:
 - name: Sampas
   countries:
   - TR
+- name: Pleo
+  countries:
+  - DK
+  careers_url: https://www.pleo.io/en/careers
+  ats: ashby
+  slug: pleo
+- name: Trustpilot
+  countries:
+  - DK
+  careers_url: https://corporate.trustpilot.com/careers
+  ats: greenhouse
+  slug: trustpilot
+- name: Too Good To Go
+  countries:
+  - DK
+  careers_url: https://www.toogoodtogo.com/en-gb/careers
+  ats: ashby
+  slug: toogoodtogo
+- name: Corti
+  countries:
+  - DK
+  careers_url: https://www.corti.ai/careers
+  ats: ashby
+  slug: corti
+- name: Siteimprove
+  countries:
+  - DK
+  careers_url: https://www.siteimprove.com/careers/
+  ats: lever_eu
+  slug: siteimprove
+- name: Veo Technologies
+  countries:
+  - DK
+  careers_url: https://www.veo.co/careers
+  ats: lever
+  slug: veo
+- name: Famly
+  countries:
+  - DK
+  careers_url: https://www.famly.co/careers
+  ats: recruitee
+  slug: famly
+- name: Legora
+  countries:
+  - DK
+  careers_url: https://legora.com/careers
+  ats: ashby
+  slug: legora
+- name: Maersk
+  countries:
+  - DK
+  careers_url: https://www.maersk.com/careers/vacancies
+- name: LEGO Group
+  countries:
+  - DK
+  careers_url: https://www.lego.com/en-us/careers/search

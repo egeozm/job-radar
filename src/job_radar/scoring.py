@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from .config import Profile, Settings
-from .filters import Candidate, in_onsite_city
+from .filters import OUTSIDE, Candidate, in_onsite_city
 from .llm.schemas import JobAssessment
 from .models import Country
 
@@ -48,12 +48,14 @@ def gate(a: JobAssessment, cand: Candidate, settings: Settings) -> str | None:
     """Return why the job breaks the country rules (it is then never sent), or None."""
     country = cand.job.country
     if country is None:
-        return "location outside NL/TR"
+        return OUTSIDE
     rules = settings.countries[country]
     if a.posting_language not in rules.languages:
         return f"posting language '{a.posting_language}' not wanted in {country.value}"
-    if a.dutch_required and not rules.dutch_required_ok:
+    if a.dutch_required and "dutch" in rules.reject_required_languages:
         return "requires Dutch"
+    if a.danish_required and "danish" in rules.reject_required_languages:
+        return "requires Danish"
     if a.years_required is not None and a.years_required > rules.max_years:
         return f"asks for {a.years_required}+ years"
     if a.level == "unknown":
