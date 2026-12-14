@@ -1,7 +1,8 @@
-"""Official job-search APIs: Adzuna (NL), Jooble (one key per country), Google Jobs via SerpAPI, Kariyer.net via Apify."""
+"""Official job-search APIs: Adzuna (NL, ES, IT, BE), Jooble (one key per country), Google Jobs via SerpAPI, Kariyer.net via Apify."""
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 from datetime import timedelta
 
@@ -34,7 +35,7 @@ class AdzunaSource(Source):
         for country, rules in ctx.settings.countries.items():
             if not rules.adzuna_country:
                 continue
-            terms = list(
+            terms = cfg.opt("terms") or list(
                 dict.fromkeys(t for role in ctx.settings.roles for t in role.search_terms_en)
             )
             for term in terms:
@@ -51,6 +52,7 @@ class AdzunaSource(Source):
                 resp = await request(
                     ctx.http, "GET", ADZUNA_URL.format(cc=rules.adzuna_country), params=params
                 )
+                await asyncio.sleep(float(cfg.opt("delay_seconds", 0)))
                 if resp.status_code in (401, 403):
                     self.warn(f"credentials rejected (HTTP {resp.status_code})")
                     return list(found.values())

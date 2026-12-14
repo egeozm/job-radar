@@ -11,11 +11,11 @@ from .linkedin import LinkedInSource
 # Per-source time budget in seconds (a source that runs over is stopped; the run continues).
 TIMEOUTS = {
     "ats": 300,
-    "linkedin": 420,
-    "indeed": 300,
+    "linkedin": 600,
+    "indeed": 480,
     "glassdoor": 240,
-    "adzuna": 120,
-    "jooble": 120,
+    "adzuna": 300,
+    "jooble": 300,
     "google_jobs": 120,
     "kariyer_apify": 420,
 }

@@ -30,7 +30,7 @@ from .db import DB
 from .http import make_client, request, short_error
 
 app = typer.Typer(
-    help="Job Radar: junior AI/ML, data & software jobs in TR, NL and DK, scored by Claude, sent to Telegram.",
+    help="Job Radar: junior AI/ML, data & software jobs in seven countries, scored by Claude, sent to Telegram.",
     no_args_is_help=True,
     add_completion=False,
 )

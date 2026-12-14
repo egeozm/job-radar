@@ -76,7 +76,7 @@ def short_location(location: str) -> str:
 
 
 def by_country(items: list[Match]) -> dict[Country, list[Match]]:
-    """Group matches by country, in the order of `Country` (Turkey, Netherlands, Denmark)."""
+    """Group matches by country, in the order of `Country` (Turkey first)."""
     groups = {c: [m for m in items if m.cand.job.country == c] for c in Country}
     return {c: ms for c, ms in groups.items() if ms}
 
@@ -181,19 +181,27 @@ def summary_html(stats: Any, now_local: str, month_spend: float, budget: float) 
         warn = f" ⚠{len(r.warnings)}" if r.warnings else ""
         return f"{r.name} {len(r.jobs)} ✓{warn}"
 
+    hits = [c for c in stats.countries if stats.country_top[c] or stats.country_good[c]]
+    country_lines = [
+        f"{c.flag} {c.label}: {stats.country_top[c]} top · {stats.country_good[c]} good"
+        for c in hits
+    ]
+    if hits and len(hits) < len(stats.countries):
+        country_lines.append(
+            "Nothing in " + " ".join(c.flag for c in stats.countries if c not in hits)
+        )
     lines = [f"❗ <b>{esc(a)}</b>" for a in getattr(stats, "alerts", [])]
     lines += [
         f"🛰 <b>Job Radar</b> · {esc(now_local)}",
         f"📥 fetched {stats.fetched} · new {stats.new} · passed filters {stats.passed} · scored {stats.scored}",
         f"📨 sent {stats.top} top · {stats.digest} good"
         + (f" · {stats.letters} letters" if stats.letters else ""),
-        *(
-            f"{c.flag} {c.label}: {stats.country_top[c]} top · {stats.country_good[c]} good"
-            for c in stats.countries
-        ),
+        *country_lines,
         "🔌 " + esc(" · ".join(src_line(r) for r in stats.sources)),
         f"💶 Claude ${stats.cost:.2f} this run · ${month_spend:.2f} / ${budget:.0f} this month",
     ]
+    if stats.waiting:
+        lines.append(f"⏳ {stats.waiting} jobs wait for their full text (next run)")
     if stats.feedback:
         lines.append(f"🗳 {stats.feedback} button taps recorded")
     problems = list(stats.problems)

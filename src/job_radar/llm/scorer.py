@@ -25,16 +25,16 @@ def targets_text(settings: Settings) -> str:
         name = "the Netherlands" if country == Country.NL else country.label
         levels = " or ".join(LEVEL_NAMES.get(level, level) for level in rules.levels)
         langs = " or ".join(LANG_NAMES.get(lang, lang) for lang in rules.languages)
-        barred = " or ".join(x.title() for x in rules.reject_required_languages)
-        barred = f"; {barred} must not be required" if barred else ""
         where = (
             f"; on-site/hybrid only in {rules.onsite_cities[0]}, elsewhere fully remote only"
             if rules.onsite_cities
             else ""
         )
         lines.append(
-            f"- In {name}: {levels}{where}; postings in {langs}{barred}; at most {rules.max_years} years of experience asked."
+            f"- In {name}: {levels}{where}; postings in {langs}; at most {rules.max_years} years of experience asked."
         )
+    known = " and ".join(x.title() for x in settings.known_languages)
+    lines.append(f"- The candidate speaks {known}; no other language may be required.")
     return "\n".join(lines)
 
 

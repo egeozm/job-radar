@@ -10,7 +10,8 @@ import asyncio
 import html
 import random
 import re
-from itertools import chain, product, zip_longest
+from datetime import datetime
+from itertools import product, zip_longest
 from urllib.parse import parse_qs, urlparse
 
 from selectolax.lexbor import LexborHTMLParser as HTMLParser
@@ -88,11 +89,26 @@ class LinkedInSource(Source):
     name = "linkedin"
     detail_sources = frozenset({"linkedin"})
 
+    @staticmethod
+    def _window_seconds(ctx: SourceContext, key: str) -> int:
+        """How far back to search: since this same search last finished, so a search that was
+        skipped because of rate limits catches up later (at most 7 days)."""
+        hours = ctx.lookback_hours
+        if ctx.db:
+            last = ctx.db.meta_get(key)
+            since_last = (
+                (ctx.now - datetime.fromisoformat(last)).total_seconds() / 3600
+                + ctx.settings.lookback_margin_hours
+                if last
+                else ctx.settings.first_run_lookback_hours
+            )
+            hours = max(hours, since_last)
+        return int(min(max(hours, 1), 7 * 24) * 3600)
+
     async def fetch(self, ctx: SourceContext) -> list[Job]:
         cfg = ctx.settings.source(self.name)
         pages = int(cfg.opt("pages_per_query", 2))
         lo, hi = cfg.opt("delay_seconds", [2.0, 5.0])
-        seconds = max(3600, ctx.lookback_hours * 3600)
         found: dict[str, Job] = {}
         throttled = 0
         # Take turns between countries: if LinkedIn starts rate-limiting halfway through, every
@@ -107,50 +123,63 @@ class LinkedInSource(Source):
             ]
             for country, rules in ctx.settings.countries.items()
         ]
-        for turn in zip_longest(*per_country):
-            for country, rules, search, role in filter(None, chain(turn)):
-                keywords = or_query(search_terms(role, country))
-                if search.require:
-                    keywords = f"({search.require}) AND ({keywords})"
-                levels = search.experience_levels or rules.linkedin_experience_levels
-                for page in range(pages):
-                    if self.out_of_time(margin=30):
-                        self.warn("stopped early to stay within the time budget")
+        searches = [s for turn in zip_longest(*per_country) for s in turn if s]
+        # Start where the last run stopped, so rate limits don't always hit the same countries.
+        start = int(ctx.db.meta_get("linkedin_next", "0") or 0) % len(searches) if ctx.db else 0
+        order = [*range(start, len(searches)), *range(start)]
+        for index in order:
+            country, rules, search, role = searches[index]
+            if ctx.db:
+                ctx.db.meta_set("linkedin_next", str(index))
+            key = f"linkedin_at:{country.value}:{role.name}:{search.location}"
+            keywords = or_query(search_terms(role, country))
+            if search.require:
+                keywords = f"({search.require}) AND ({keywords})"
+            levels = search.experience_levels or rules.linkedin_experience_levels
+            params = {
+                "keywords": keywords,
+                "location": search.location,
+                "f_E": ",".join(str(x) for x in levels),
+                "f_TPR": f"r{self._window_seconds(ctx, key)}",
+                "sortBy": "DD",
+                "start": 0,
+            }
+            if search.remote_only:
+                params["f_WT"] = 2
+            for _ in range(pages):
+                if self.out_of_time(margin=30):
+                    self.warn("stopped early to stay within the time budget")
+                    return list(found.values())
+                try:
+                    resp = await request(
+                        ctx.http, "GET", SEARCH_URL, params=params, retries=1, backoff=5
+                    )
+                except Exception as exc:
+                    self.warn(f"{country}/{role.name}: {short_error(exc)}")
+                    break
+                if resp.status_code == 429:
+                    throttled += 1
+                    self.warn(f"rate-limited (429) on {country}/{role.name}")
+                    if throttled >= 2:
                         return list(found.values())
-                    params = {
-                        "keywords": keywords,
-                        "location": search.location,
-                        "f_E": ",".join(str(x) for x in levels),
-                        "f_TPR": f"r{seconds}",
-                        "sortBy": "DD",
-                        "start": page * 25,
-                    }
-                    if search.remote_only:
-                        params["f_WT"] = 2
-                    try:
-                        resp = await request(
-                            ctx.http, "GET", SEARCH_URL, params=params, retries=1, backoff=5
-                        )
-                    except Exception as exc:
-                        self.warn(f"{country}/{role.name}: {short_error(exc)}")
-                        break
-                    if resp.status_code == 429:
-                        throttled += 1
-                        self.warn(f"rate-limited (429) on {country}/{role.name}")
-                        if throttled >= 2:
-                            return list(found.values())
-                        await asyncio.sleep(20)
-                        break
-                    if resp.status_code != 200:
-                        self.warn(f"{country}/{role.name}: HTTP {resp.status_code}")
-                        break
-                    cards = parse_search_html(resp.text, country)
-                    for job in cards:
-                        job.remote = job.remote or search.remote_only
-                        found.setdefault(job.source_id, job).remote |= job.remote
-                    await asyncio.sleep(random.uniform(lo, hi))
-                    if len(cards) < 10:
-                        break
+                    await asyncio.sleep(20)
+                    break
+                if resp.status_code != 200:
+                    self.warn(f"{country}/{role.name}: HTTP {resp.status_code}")
+                    break
+                cards = parse_search_html(resp.text, country)
+                for job in cards:
+                    job.remote = job.remote or search.remote_only
+                    found.setdefault(job.source_id, job).remote |= job.remote
+                params["start"] += len(cards)
+                await asyncio.sleep(random.uniform(lo, hi))
+                if len(cards) < 10:
+                    if ctx.db:
+                        ctx.db.meta_set(key, ctx.now.isoformat())
+                    break
+            else:
+                if ctx.db:
+                    ctx.db.meta_set(key, ctx.now.isoformat())
         return list(found.values())
 
     async def fetch_details(self, ctx: SourceContext, jobs: list[Job]) -> None:

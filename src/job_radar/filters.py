@@ -36,6 +36,9 @@ REMOTE_WORDS = re.compile(
 )
 
 
+_ISO_END = re.compile(r",\s*([A-Z]{2})$")
+
+
 def _places(names: list[str]) -> re.Pattern[str] | None:
     if not names:
         return None
@@ -92,7 +95,8 @@ _NEGATIONS = (
 )
 _REQUIRED = (
     r"(fluent|fluency|native|proficient|proficiency|excellent|good|strong|perfect|full professional)\s+"
-    r"(?:(?:command|knowledge|skills?)\s+(?:of|in)\s+)?(?:in\s+)?(?:the\s+)?(?:both\s+)?(?:\w+\s+(?:and|&)\s+)?LANG",
+    r"(?:(?:command|knowledge|skills?)\s+(?:of|in)\s+)?(?:in\s+)?(?:the\s+)?(?:both\s+)?(?:\w+\s+(?:and|&)\s+)?LANG"
+    r"(?!\s+(?:company|companies|presence|market\w*|brand\w*|roots|team\w*|scale|start|client\w*|customer\w*|culture|food))",
     r"LANG\s+(?:and\s+english\s+)?(?:language\s+)?(?:is|are)\s+(?:required|mandatory|a must|essential|necessary)",
     r"(?:speak|speaking|spoken|written|verbal|write|read)\s+(?:and\s+\w+\s+)?LANG",
     r"LANG[\s-]speaking",
@@ -105,6 +109,12 @@ _REQUIRED = (
 _LOCAL = {
     "dutch": (r"nederlands\w*", [r"nederlandse taal|vloeiend nederlands|nederlands en engels"]),
     "danish": (r"dansk\w*", [r"flydende dansk|dansk og engelsk|dansk i skrift og tale"]),
+    "spanish": (r"espanol|español|castellano", []),
+    "catalan": (r"catal[aà]", []),
+    "italian": (r"italiano|italiana", []),
+    "french": (r"fran[cç]ais\w*", []),
+    "swedish": (r"svenska", [r"flytande svenska|svenska och engelska|svenska i tal och skrift"]),
+    "german": (r"deutsch\w*", [r"flie[sß]+end\w* deutsch"]),
 }
 
 
@@ -122,7 +132,7 @@ _LANGUAGE_RULES = {lang: _language_patterns(lang) for lang in _LOCAL}
 
 
 def language_required(text: str, lang: str) -> bool:
-    """True when an (English) posting clearly requires `lang` ("dutch" or "danish");
+    """True when an (English) posting clearly requires `lang` (a key of _LOCAL);
     "Dutch is a plus" does not count."""
     sentence_re, negations, required = _LANGUAGE_RULES[lang]
     for m in sentence_re.finditer(text or ""):
@@ -213,6 +223,9 @@ class Rules:
             for country, pattern in self.place_patterns.items():
                 if pattern.search(folded):
                     return country
+        iso = _ISO_END.search(job.location.strip())  # "Vimercate, LOM, IT"
+        if iso and iso.group(1) in self.settings.countries:
+            return Country(iso.group(1))
         search_country = job.extra.get("search_country")
         if search_country and not fold(job.location):
             return Country(search_country)
@@ -283,8 +296,10 @@ class Rules:
         cand.lang = detect_language(job.description)
         if cand.lang and cand.lang not in rules.languages:
             return f"posting in '{cand.lang}' (wanted: {', '.join(rules.languages)})"
-        for lang in rules.reject_required_languages:
-            if language_required(job.description, lang):
+        for lang in _LOCAL:
+            if lang not in self.settings.known_languages and language_required(
+                job.description, lang
+            ):
                 return f"requires {lang.title()}"
         years = min_years_required(job.description)
         if years is not None and years > rules.max_years:

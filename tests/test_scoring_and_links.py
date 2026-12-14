@@ -75,9 +75,11 @@ def test_final_score_weights_and_adjustments(settings, profile):
         ("Amsterdam", {}, None),
         ("Amsterdam", {"level": "junior"}, None),
         ("Copenhagen", {"level": "junior"}, None),
-        ("Copenhagen", {"level": "intern"}, None),
+        ("Copenhagen", {"level": "intern"}, "level 'intern'"),
+        ("Amsterdam", {"level": "intern"}, "level 'intern'"),
+        ("Izmir", {"level": "junior", "required_languages": ["turkish"]}, None),
         ("Copenhagen", {"posting_language": "da"}, "posting language"),
-        ("Copenhagen", {"danish_required": True}, "requires Danish"),
+        ("Copenhagen", {"required_languages": ["english", "Danish"]}, "requires Danish"),
         ("Izmir", {"level": "intern"}, "level 'intern'"),
         ("Izmir", {"level": "junior", "posting_language": "tr"}, None),
         ("Istanbul", {"level": "junior"}, "hybrid in Istanbul"),
@@ -87,7 +89,7 @@ def test_final_score_weights_and_adjustments(settings, profile):
         ("Türkiye", {"level": "junior", "work_mode": "unknown"}, "not Izmir or remote"),
         ("Amsterdam", {"posting_language": "tr"}, "posting language"),
         ("Amsterdam", {"level": "medior"}, "level 'medior'"),
-        ("Amsterdam", {"dutch_required": True}, "requires Dutch"),
+        ("Amsterdam", {"required_languages": ["dutch"]}, "requires Dutch"),
         ("Izmir", {"level": "junior", "years_required": 3}, "3+ years"),
         (
             "Amsterdam",
@@ -145,7 +147,7 @@ def test_letter_language_and_claim_check(settings, profile):
     ],
 )
 def test_danish_permit_flag(profile, location, needs, visa, expected):
-    profile.needs_sponsorship_dk = needs
+    profile.needs_permit_in = [Country.DK, Country.SE] if needs else []
     a, cand = make_assessment(visa_sponsorship=visa), _cand(location=location)
     flag = permit_flag(a, cand, profile)
     if expected is None:
@@ -154,4 +156,4 @@ def test_danish_permit_flag(profile, location, needs, visa, expected):
     assert expected in flag
     m = Match(cand, a, 80, permit=flag)
     assert flag in card_html(m, NOW) and flag in digest_html([m], NOW)
-    assert "sponsorship_dk" not in profile.as_prompt_block()
+    assert "needs_permit_in" not in profile.as_prompt_block()

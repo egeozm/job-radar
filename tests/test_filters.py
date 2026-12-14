@@ -40,6 +40,11 @@ def test_text_normalization():
         ("Amsterdam, North Holland, Netherlands", Country.NL),
         ("Copenhagen, Capital Region of Denmark, Denmark", Country.DK),
         ("København K", Country.DK),
+        ("Madrid, Community of Madrid, Spain", Country.ES),
+        ("Vimercate, LOM, IT", Country.IT),
+        ("Mont-Saint-Guibert", Country.BE),
+        ("Malmö, Skåne County", Country.SE),
+        ("Remote, ES", Country.ES),
         ("Kgs. Lyngby", Country.DK),
         ("Eindhoven", Country.NL),
         ("İstanbul, Türkiye", Country.TR),
@@ -59,9 +64,9 @@ def test_resolve_country(settings, profile, location, expected):
 @pytest.mark.parametrize(
     ("title", "location", "extra", "reason"),
     [
-        ("Machine Learning Intern", "Amsterdam", {}, None),
-        ("Graduation Internship - Data Science", "Delft", {}, None),
-        ("Afstudeerstage Machine Learning", "Eindhoven", {}, None),
+        ("Machine Learning Intern", "Amsterdam", {}, "title excluded"),
+        ("Graduation Internship - Data Science", "Delft", {}, "title excluded"),
+        ("Afstudeerstage Machine Learning", "Eindhoven", {}, "title excluded"),
         ("Junior Machine Learning Engineer", "Amsterdam", {}, None),
         ("Machine Learning Engineer", "Amsterdam", {}, None),
         ("Graduate Data Scientist", "Utrecht", {}, None),
@@ -71,15 +76,23 @@ def test_resolve_country(settings, profile, location, expected):
         ("Senior Data Scientist", "Amsterdam", {}, "title excluded"),
         ("Medior Data Scientist", "Utrecht", {}, "title excluded"),
         ("Junior Data Analyst", "Copenhagen, Denmark", {}, None),
-        ("Data Science Intern", "Aarhus", {}, None),
+        ("Data Science Intern", "Aarhus", {}, "title excluded"),
+        ("Stage Data Science", "Utrecht", {}, "title excluded"),
+        ("Prácticas Data Analyst", "Madrid", {}, "title excluded"),
+        ("Stagiaire AI Engineer", "Bruxelles", {}, "title excluded"),
+        ("Working Student Software Engineering", "Stockholm", {}, "title excluded"),
+        ("Software Engineer, Early Stage Startup", "Barcelona", {}, None),
+        ("Junior Data Scientist", "Milano", {}, None),
+        ("AI Engineer", "Gent", {}, None),
+        ("Graduate Software Engineer", "Göteborg", {}, None),
         ("Senior Data Scientist", "København", {}, "title excluded"),
         ("Software Engineer II", "Amsterdam", {}, "title excluded"),
-        ("Data Science Intern", "Istanbul", {}, "excluded for TR"),
-        ("Stajyer Yazılım Mühendisi", "İstanbul", {}, "excluded for TR"),
+        ("Data Science Intern", "Istanbul", {}, "title excluded"),
+        ("Stajyer Yazılım Mühendisi", "İstanbul", {}, "title excluded"),
         ("Business Developer", "Amsterdam", {}, "title excluded"),
         ("Account Manager", "Amsterdam", {}, "not a target role"),
         ("Junior Data Analyst", "Berlin, Germany", {}, "outside your countries"),
-        ("Data Science Intern", "Amsterdam", {"level_hint": "senior"}, "mid/senior"),
+        ("Data Scientist", "Amsterdam", {"level_hint": "senior"}, "mid/senior"),
         ("Data Scientist", "Istanbul", {"level_hint": "intern"}, "internships not wanted in TR"),
     ],
 )
@@ -129,7 +142,7 @@ def test_prefilter(settings, profile, title, location, extra, reason):
 )
 def test_content_filter_country_rules(settings, profile, location, description, reason):
     rules = Rules(settings, profile)
-    title = "Machine Learning Intern" if location in ("Amsterdam", "Utrecht") else "ML Engineer"
+    title = "ML Engineer"
     cand = Candidate.of(make_job(title=title, location=location, description=description))
     assert rules.prefilter(cand, NOW) is None
     got = rules.content_filter(cand)
@@ -145,6 +158,11 @@ def test_heuristics():
     assert detect_language(ENGLISH_DESC) == "en"
     assert detect_language(DANISH_DESC) == "da"
     assert language_required("You speak Dutch fluently.", "dutch")
+    assert language_required("Fluent in Spanish and English.", "spanish")
+    assert language_required("Professional fluency: you speak French.", "french")
+    assert language_required("Swedish is required.", "swedish")
+    assert not language_required("We have a strong Italian presence.", "italian")
+    assert not language_required("German is a plus.", "german")
     assert not language_required("We are a Dutch scale-up with an international team.", "dutch")
     assert not language_required("Nice to have: Dutch language skills.", "dutch")
     assert min_years_required("Minimum of 5 years' experience; 7 years is a plus") == 5

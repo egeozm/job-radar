@@ -41,8 +41,6 @@ class CountryRules(BaseModel):
     languages: list[str]  # posting languages to keep (ISO 639-1)
     levels: list[str]  # allowed levels after Claude's assessment
     max_years: int = 2
-    # Drop postings that require one of these languages ("dutch", "danish").
-    reject_required_languages: list[str] = Field(default_factory=list)
     letter_language: str = "en"  # "en" or "auto" (= posting language)
     exclude_title_patterns: list[str] = Field(default_factory=list)
     title_must_match: list[str] = Field(default_factory=list)  # empty = no requirement
@@ -142,6 +140,8 @@ class Settings(BaseModel):
     llm: LLMSettings = Field(default_factory=LLMSettings)
     sources: dict[str, SourceSettings] = Field(default_factory=dict)
     notify: NotifySettings = Field(default_factory=NotifySettings)
+    # Languages you speak: jobs that require any other language are dropped.
+    known_languages: list[str] = Field(default_factory=lambda: ["english"])
     letters_enabled: bool = True  # False: no cover letters and no ✍️ buttons
     lookback_margin_hours: int = 2
     first_run_lookback_hours: int = 48
@@ -235,7 +235,8 @@ class Profile(BaseModel):
     experience: list[str] = Field(default_factory=list)
     projects: list[str] = Field(default_factory=list)
     needs_sponsorship_nl: bool | None = None
-    needs_sponsorship_dk: bool | None = None  # true: Danish jobs show whether they sponsor a permit
+    # Countries where you need a work permit: matches there show whether the job sponsors one.
+    needs_permit_in: list[Country] = Field(default_factory=list)
     preferred_cities: dict[str, list[str]] = Field(default_factory=dict)
     open_to_relocation: bool = True
     internship_availability: str | None = None
@@ -248,8 +249,8 @@ class Profile(BaseModel):
 
     def as_prompt_block(self) -> str:
         """Stable text rendering for prompts (deterministic so prompt caching works)."""
-        # needs_sponsorship_dk only adds a flag to messages; left out so it cannot change scores.
-        data = self.model_dump(exclude={"cv_text", "needs_sponsorship_dk"}, exclude_none=True)
+        # needs_permit_in only adds a flag to messages; left out so it cannot change scores.
+        data = self.model_dump(exclude={"cv_text", "needs_permit_in"}, exclude_none=True)
         body = yaml.safe_dump(data, sort_keys=True, allow_unicode=True, width=120)
         return f"<candidate_profile>\n{body}</candidate_profile>\n\n<cv>\n{self.cv_text.strip()}\n</cv>"
 
@@ -284,6 +285,10 @@ class Secrets(BaseModel):
     jooble_key_nl: str | None = None
     jooble_key_tr: str | None = None
     jooble_key_dk: str | None = None
+    jooble_key_es: str | None = None
+    jooble_key_it: str | None = None
+    jooble_key_be: str | None = None
+    jooble_key_se: str | None = None
     serpapi_key: str | None = None
     apify_token: str | None = None
 

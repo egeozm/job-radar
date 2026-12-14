@@ -14,6 +14,10 @@ class Country(StrEnum):
     TR = "TR"
     NL = "NL"
     DK = "DK"
+    ES = "ES"
+    IT = "IT"
+    BE = "BE"
+    SE = "SE"
 
     @property
     def label(self) -> str:
@@ -24,7 +28,15 @@ class Country(StrEnum):
         return "".join(chr(0x1F1E6 + ord(c) - ord("A")) for c in self.value)
 
 
-COUNTRY_NAMES = {"TR": "Turkey", "NL": "Netherlands", "DK": "Denmark"}
+COUNTRY_NAMES = {
+    "TR": "Turkey",
+    "NL": "Netherlands",
+    "DK": "Denmark",
+    "ES": "Spain",
+    "IT": "Italy",
+    "BE": "Belgium",
+    "SE": "Sweden",
+}
 
 
 class LinkKind(StrEnum):

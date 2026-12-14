@@ -52,8 +52,8 @@ PERMIT_FLAGS = {
 
 
 def permit_flag(a: JobAssessment, cand: Candidate, profile: Profile) -> str | None:
-    """Danish jobs, if you need a permit there: what the posting says. Never changes the score."""
-    if cand.job.country != Country.DK or not profile.needs_sponsorship_dk:
+    """In countries where you need a permit: what the posting says. Never changes the score."""
+    if cand.job.country not in profile.needs_permit_in:
         return None
     return PERMIT_FLAGS[a.visa_sponsorship]
 
@@ -66,10 +66,9 @@ def gate(a: JobAssessment, cand: Candidate, settings: Settings) -> str | None:
     rules = settings.countries[country]
     if a.posting_language not in rules.languages:
         return f"posting language '{a.posting_language}' not wanted in {country.value}"
-    if a.dutch_required and "dutch" in rules.reject_required_languages:
-        return "requires Dutch"
-    if a.danish_required and "danish" in rules.reject_required_languages:
-        return "requires Danish"
+    for lang in a.required_languages:
+        if lang.strip().lower() not in settings.known_languages:
+            return f"requires {lang.strip().title()}"
     if a.years_required is not None and a.years_required > rules.max_years:
         return f"asks for {a.years_required}+ years"
     if a.level == "unknown":

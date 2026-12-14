@@ -19,7 +19,7 @@ HEADER = """\
 #
 # Fields only you can answer are marked REVIEW:
 #   needs_sponsorship_nl      true if you need a Dutch work permit / IND sponsor (e.g. kennismigrant)
-#   needs_sponsorship_dk      true if you need a Danish work permit (Danish jobs are then flagged)
+#   needs_permit_in           countries where you need a work permit, e.g. [DK, ES] (jobs there are flagged)
 #   preferred_cities          cities you'd like, per country (others still count, slightly lower)
 #   internship_availability   e.g. "Feb–Jul 2027, 6 months" (used in NL internship letters)
 #   junior_start_date         e.g. "September 2027"
@@ -72,7 +72,7 @@ def profile_yaml(draft: ProfileDraft, cv_text: str) -> str:
         **draft.model_dump(exclude={"languages"}),
         languages=[{"language": x.language, "level": x.level} for x in draft.languages],
         needs_sponsorship_nl=None,
-        needs_sponsorship_dk=None,
+        needs_permit_in=[],
         preferred_cities={
             "NL": ["Amsterdam", "Rotterdam", "Utrecht", "Eindhoven", "The Hague"],
             "TR": ["Istanbul", "Ankara", "Izmir"],
@@ -85,7 +85,7 @@ def profile_yaml(draft: ProfileDraft, cv_text: str) -> str:
     body = yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=110)
     for key in (
         "needs_sponsorship_nl",
-        "needs_sponsorship_dk",
+        "needs_permit_in",
         "preferred_cities",
         "internship_availability",
         "junior_start_date",

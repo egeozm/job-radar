@@ -98,6 +98,7 @@ CREATE INDEX IF NOT EXISTS idx_ind_norm ON ind_sponsors(norm);
 # Job statuses
 FILTERED = "filtered"  # dropped by a free rule (reason says which)
 DUPLICATE = "duplicate"
+WAITING = "waiting"  # its full text could not be fetched yet; tried again next run
 QUEUED = "queued"  # passed the filters, waiting for Claude
 LOW = "low"  # scored below the digest threshold
 GATED = "gated"  # Claude found it outside the country rules
@@ -193,6 +194,17 @@ class DB:
             (QUEUED, since),
         ).fetchall()
         return [Job.model_validate_json(r["job_json"]) for r in rows if r["job_json"]]
+
+    def waiting_jobs(self, max_age_days: int) -> list[Job]:
+        since = _iso(utcnow() - timedelta(days=max_age_days))
+        rows = self.conn.execute(
+            "SELECT job_json FROM jobs WHERE status=? AND first_seen_at>=? ORDER BY first_seen_at",
+            (WAITING, since),
+        ).fetchall()
+        return [Job.model_validate_json(r["job_json"]) for r in rows if r["job_json"]]
+
+    def forget_waiting(self, uid: str) -> None:
+        self.conn.execute("DELETE FROM jobs WHERE uid=? AND status=?", (uid, WAITING))
 
     def forget_filtered(self) -> int:
         """Forget jobs dropped by the filters, so the current rules judge them if they show up again."""

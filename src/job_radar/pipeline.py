@@ -16,7 +16,7 @@ from rich.console import Console
 
 from .apply_links import best_apply_link
 from .config import Company, Profile, Secrets, Settings
-from .db import DB, DIGEST, DUPLICATE, FILTERED, GATED, LOW, QUEUED, TOP
+from .db import DB, DIGEST, DUPLICATE, FILTERED, GATED, LOW, QUEUED, TOP, WAITING
 from .enrich import SponsorIndex, fetch_full_texts, sync_ind_register
 from .filters import Candidate, Rules, dedupe_batch, same_title
 from .http import make_client, short_error
@@ -41,6 +41,8 @@ from .render import render_letter_pdf
 from .scoring import final_score, gate, permit_flag
 from .sources import TIMEOUTS, SourceContext, SourceResult, build_sources, run_source
 
+MAX_TEXT_TRIES = 4  # runs, so about a day
+
 
 @dataclass
 class RunStats:
@@ -49,6 +51,7 @@ class RunStats:
     filtered: int = 0
     duplicates: int = 0
     passed: int = 0
+    waiting: int = 0  # full text not fetched yet, tried again next run
     scored: int = 0
     gated: int = 0
     top: int = 0
@@ -80,6 +83,7 @@ class RunStats:
             "filtered": self.filtered,
             "duplicates": self.duplicates,
             "passed": self.passed,
+            "waiting": self.waiting,
             "scored": self.scored,
             "gated": self.gated,
             "top": self.top,
@@ -200,6 +204,7 @@ async def _collect(
 
 
 def _record(db: DB, cand: Candidate, status: str, reason: str | None = None) -> None:
+    db.forget_waiting(cand.job.uid)  # a job that waited for its text gets its new status
     db.insert_job(
         cand.job,
         status=status,
@@ -226,9 +231,10 @@ async def _filter_new(
         seen.add(job.uid)
         new.append(job)
     stats.new = len(new)
+    waiting = db.waiting_jobs(ctx.settings.thresholds.max_age_days)
 
     cands: list[Candidate] = []
-    for job in new:
+    for job in waiting + new:  # waiting first: they get their text first
         cand = Candidate.of(job)
         reason = rules.prefilter(cand, now)
         if reason:
@@ -264,7 +270,7 @@ async def _filter_new(
         mine = [c.job for c in fresh if c.job.source in source.detail_sources]
         if mine:
             try:
-                await asyncio.wait_for(source.fetch_details(ctx, mine), 300)
+                await asyncio.wait_for(source.fetch_details(ctx, mine), 420)
             except Exception as exc:  # keep going with whatever we have
                 stats.problems.append(f"{source.name} details: {short_error(exc)}")
     await fetch_full_texts(
@@ -273,7 +279,16 @@ async def _filter_new(
 
     kept: list[Candidate] = []
     for cand in fresh:
-        reason = rules.content_filter(cand)
+        if cand.job.source == "linkedin" and not cand.job.description:
+            # Without the text the language and experience rules can't be checked.
+            tries = cand.job.extra["text_tries"] = cand.job.extra.get("text_tries", 0) + 1
+            if tries < MAX_TEXT_TRIES:
+                _record(db, cand, WAITING)
+                stats.waiting += 1
+                continue
+            reason = "full text never became available"
+        else:
+            reason = rules.content_filter(cand)
         if reason:
             _record(db, cand, FILTERED, reason)
             stats.drop(reason)
@@ -478,7 +493,7 @@ async def run(
             rules = Rules(settings, profile)
             kept = await _filter_new(jobs, sources, ctx, rules, db, now, stats)
             console.log(
-                f"New {stats.new} · filtered {stats.filtered} · duplicates {stats.duplicates} · passed {stats.passed}"
+                f"New {stats.new} · filtered {stats.filtered} · duplicates {stats.duplicates} · passed {stats.passed} · waiting for text {stats.waiting}"
             )
 
             ind_status = await sync_ind_register(http, db, now)

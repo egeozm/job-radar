@@ -1,69 +1,133 @@
 # Job Radar settings. Secrets live in .env (locally) / GitHub secrets; your profile in profile/profile.yaml.
 # Regex patterns are matched against "folded" text: lowercase, no accents (ş→s, ı→i, ü→u, ...).
 
+# Same rules everywhere: junior / entry-level jobs (no internships), at most `max_years` (2) years of
+# experience asked, postings in `languages`, and no required language you don't speak.
+known_languages: [english, turkish]
+
 countries:
   NL:
-    languages: [en]                 # keep English postings only
-    levels: [intern, junior]        # internships and junior/graduate jobs (Claude's assessment)
-    max_years: 2                    # drop postings asking for more years of experience
-    reject_required_languages: [dutch, danish]   # drop English postings that require one of these
-    letter_language: en             # cover letters always in English
-    exclude_title_patterns: []
-    level_terms: [intern, internship, "graduation internship", "thesis internship", graduate, traineeship,
-                  trainee, junior, "entry level"]
+    languages: [en]
+    levels: [junior]
+    level_terms: [junior, "entry level", graduate, trainee]
     linkedin_location: Netherlands
-    linkedin_searches:                   # LinkedIn levels: 1 = Internship, 2 = Entry level
-      - {location: Netherlands, experience_levels: [2]}
-      - {location: Netherlands, experience_levels: [1]}
     indeed_country: netherlands
     indeed_level_terms: false       # many junior-friendly jobs never say "junior"; Claude judges the level
     google_location: Netherlands
     google_gl: nl
-    google_level_query: "(internship OR graduate OR traineeship OR junior)"
+    google_level_query: "(graduate OR trainee OR junior)"
     jooble_location: Nederland
     adzuna_country: nl
     country_aliases: [netherlands, nederland, holland, "the netherlands", nl]
     cities: [Amsterdam, Rotterdam, Utrecht, Eindhoven, "The Hague", "Den Haag", "'s-Gravenhage", Delft, Leiden,
-             Maastricht, Groningen, Nijmegen, Arnhem, Haarlem, Amstelveen, Hoofddorp, Tilburg, Breda,
-             "'s-Hertogenbosch", "Den Bosch", Enschede, Zwolle, Amersfoort, Almere, Heerlen, Sittard, Geleen,
-             Venlo, Veldhoven, Schiphol, Diemen, Zaandam, Leeuwarden, Apeldoorn, Deventer, Hilversum,
-             Wageningen, Rijswijk, Zoetermeer, Capelle aan den IJssel, Dordrecht, Alkmaar, Best, Helmond,
-             Nieuwegein, Houten, Leidschendam, Noordwijk, Oss, Roermond, Hengelo, Ede, Barendrecht]
+             Maastricht, Groningen, Nijmegen, Arnhem, Haarlem, Amstelveen, Hoofddorp, Tilburg,
+             Breda, "'s-Hertogenbosch", "Den Bosch", Enschede, Zwolle, Amersfoort, Almere, Heerlen,
+             Sittard, Geleen, Venlo, Veldhoven, Schiphol, Diemen, Zaandam, Leeuwarden, Apeldoorn,
+             Deventer, Hilversum, Wageningen, Rijswijk, Zoetermeer, Capelle aan den IJssel,
+             Dordrecht, Alkmaar, Best, Helmond, Nieuwegein, Houten, Leidschendam, Noordwijk, Oss,
+             Roermond, Hengelo, Ede, Barendrecht]
 
-  DK:                               # same rules as NL
-    languages: [en]                 # keep English postings only
-    levels: [intern, junior]
-    max_years: 2
-    reject_required_languages: [dutch, danish]
-    letter_language: en
-    level_terms: [intern, internship, "thesis internship", "student assistant", graduate, trainee,
-                  junior, "entry level"]
+  DK:
+    languages: [en]
+    levels: [junior]
+    level_terms: [junior, "entry level", graduate, trainee]
     linkedin_location: Denmark
-    linkedin_searches:
-      - {location: Denmark, experience_levels: [2]}
-      - {location: Denmark, experience_levels: [1]}
     indeed_country: denmark
-    indeed_level_terms: false       # with level words Indeed finds nothing in Denmark (tested Dec 2026)
+    indeed_level_terms: false       # many junior-friendly jobs never say "junior"; Claude judges the level
     google_location: Denmark
     google_gl: dk
-    google_level_query: "(internship OR graduate OR trainee OR junior)"
+    google_level_query: "(graduate OR trainee OR junior)"
     jooble_location: Danmark
+    adzuna_country: null   # Adzuna has no Danish site
     country_aliases: [denmark, danmark, "copenhagen area", "copenhagen metropolitan area", dk]
     cities: [Copenhagen, København, Kobenhavn, Frederiksberg, Aarhus, Århus, Odense, Aalborg, Ålborg, Esbjerg,
-             Randers, Kolding, Horsens, Vejle, Roskilde, Herning, Silkeborg, Hørsholm, Helsingør, Næstved,
-             Fredericia, Viborg, Køge, Holstebro, Taastrup, Slagelse, Hillerød, Sønderborg, Svendborg,
-             "Kongens Lyngby", Lyngby, Ballerup, Herlev, Glostrup, Gladsaxe, Søborg, Bagsværd, Måløv,
-             Hellerup, Gentofte, Hvidovre, Brøndby, Albertslund, Kastrup, Billund, Nordborg, Bjerringbro,
-             Kalundborg, Allerød, Birkerød, Farum, Virum, Skanderborg, Struer, Ørestad, Nordhavn]
+             Randers, Kolding, Horsens, Vejle, Roskilde, Herning, Silkeborg, Hørsholm, Helsingør,
+             Næstved, Fredericia, Viborg, Køge, Holstebro, Taastrup, Slagelse, Hillerød, Sønderborg,
+             Svendborg, "Kongens Lyngby", Lyngby, Ballerup, Herlev, Glostrup, Gladsaxe, Søborg,
+             Bagsværd, Måløv, Hellerup, Gentofte, Hvidovre, Brøndby, Albertslund, Kastrup, Billund,
+             Nordborg, Bjerringbro, Kalundborg, Allerød, Birkerød, Farum, Virum, Skanderborg,
+             Struer, Ørestad, Nordhavn]
+
+  ES:
+    languages: [en]
+    levels: [junior]
+    level_terms: [junior, "entry level", graduate, trainee]
+    linkedin_location: Spain
+    indeed_country: spain
+    indeed_level_terms: false       # many junior-friendly jobs never say "junior"; Claude judges the level
+    google_location: Spain
+    google_gl: es
+    google_level_query: "(graduate OR trainee OR junior)"
+    jooble_location: España
+    adzuna_country: es
+    country_aliases: [spain, españa]
+    cities: [Madrid, Barcelona, Valencia, Sevilla, Seville, Málaga, Bilbao, Zaragoza, Alicante, Murcia, "Palma de
+             Mallorca", "Las Palmas", "San Sebastián", Donostia, Vigo, "A Coruña", Gijón, Oviedo,
+             Valladolid, Pamplona, "Vitoria-Gasteiz", Girona, Tarragona, Sabadell, Terrassa, Getafe,
+             Alcobendas, "Pozuelo de Alarcón", "Las Rozas", "Sant Cugat", Cornellà, "Hospitalet de
+             Llobregat", Catalonia, Cataluña, Andalusia, Andalucía, "Basque Country", "País Vasco"]
+
+  IT:
+    languages: [en]
+    levels: [junior]
+    level_terms: [junior, "entry level", graduate, trainee]
+    linkedin_location: Italy
+    indeed_country: italy
+    indeed_level_terms: false       # many junior-friendly jobs never say "junior"; Claude judges the level
+    google_location: Italy
+    google_gl: it
+    google_level_query: "(graduate OR trainee OR junior)"
+    jooble_location: Italia
+    adzuna_country: it
+    country_aliases: [italy, italia]
+    cities: [Milan, Milano, Rome, Roma, Turin, Torino, Bologna, Firenze, Napoli, Genoa, Genova, Venezia, Verona,
+             Padua, Padova, Trieste, Bari, Catania, Palermo, Cagliari, Pisa, Modena, Parma, Brescia,
+             Bergamo, Trento, Bolzano, Monza, "Reggio Emilia", Ferrara, Rimini, Ancona, Perugia,
+             Lecce, Salerno, Udine, Vicenza, Treviso, Ivrea, Maranello, Lombardy, Lombardia, Lazio,
+             Piedmont, Piemonte, "Emilia-Romagna", Veneto, Tuscany, Toscana]
+
+  BE:
+    languages: [en]
+    levels: [junior]
+    level_terms: [junior, "entry level", graduate, trainee]
+    linkedin_location: Belgium
+    indeed_country: belgium
+    indeed_level_terms: false       # many junior-friendly jobs never say "junior"; Claude judges the level
+    google_location: Belgium
+    google_gl: be
+    google_level_query: "(graduate OR trainee OR junior)"
+    jooble_location: België
+    adzuna_country: be
+    country_aliases: [belgium, belgië, belgique]
+    cities: [Brussels, Brussel, Bruxelles, Antwerp, Antwerpen, Ghent, Gent, Leuven, Liège, Luik, Bruges, Brugge,
+             Charleroi, Namur, Mons, Mechelen, Hasselt, Kortrijk, Aalst, Genk, "Louvain-la-Neuve",
+             Zaventem, Diegem, Machelen, Vilvoorde, Wavre, "Mont-Saint-Guibert", "Braine-l'Alleud",
+             Geel, Turnhout, Roeselare, Oostende, Ostend, "Sint-Niklaas", Nivelles, Zwijnaarde,
+             Flanders, Vlaanderen, "Flemish Region", Wallonia, Wallonie]
+
+  SE:
+    languages: [en]
+    levels: [junior]
+    level_terms: [junior, "entry level", graduate, trainee]
+    linkedin_location: Sweden
+    indeed_country: sweden
+    indeed_level_terms: false       # many junior-friendly jobs never say "junior"; Claude judges the level
+    google_location: Sweden
+    google_gl: se
+    google_level_query: "(graduate OR trainee OR junior)"
+    jooble_location: Sverige
+    adzuna_country: null   # Adzuna has no Swedish site
+    country_aliases: [sweden, sverige]
+    cities: [Stockholm, Gothenburg, Göteborg, Malmö, Uppsala, Linköping, Lund, Västerås, Örebro, Helsingborg,
+             Norrköping, Jönköping, Umeå, Luleå, Solna, Sundbyberg, Södertälje, Kista, Karlstad,
+             Gävle, Växjö, Halmstad, Eskilstuna, Borås, Skövde, Mölndal, Sundsvall, Trollhättan,
+             Karlskrona, Kalmar, Nacka, Lidingö, Täby, Östersund, Skellefteå, Falun, Borlänge,
+             "Västra Götaland", Skåne]
 
   TR:
     languages: [en, tr]             # English or Turkish postings
-    levels: [junior]                # junior only, no internships
-    max_years: 2
+    levels: [junior]
     letter_language: auto           # letter in the posting's language (EN or TR)
-    exclude_title_patterns:
-      - '\b(intern|interns|internship|stajyer|staj|stajer|staj programi)\b'
-      - '\b(long term|part time|uzun donem) (intern|stajyer)\b'
     # On-site/hybrid only in İzmir; anywhere else in Turkey only if fully remote.
     onsite_cities: [Izmir, Bornova, Karsiyaka, Konak, Bayrakli, Buca, Cigli, Gaziemir, Balcova, Narlidere,
                     Karabaglar, Guzelbahce, Urla, Torbali, Menemen, Kemalpasa, Aliaga, Seferihisar, Cesme]
@@ -116,8 +180,12 @@ roles:
     search_terms_tr: ["yazılım mühendisi", "yazılım geliştirici"]
     google_query: '"software engineer" OR "backend developer"'
 
-# Titles dropped in every country (Turkey also drops internships).
+# Titles dropped in every country.
 exclude_title_patterns:
+  # Internships, student jobs and thesis projects (English, Dutch, Danish, Swedish, Spanish, Italian, French, Turkish).
+  - '\b(intern|interns|internships?|stagiair\w*|afstudeer\w*|thesis|graduation (project|assignment)|praktik\w*|exjobb\w*|examensarbete\w*|practicas|becari[oa]s?|tirocini\w*|stagista|staj\w*|apprentice\w*)\b'
+  - '(?<!early )\bstage\b'
+  - '\b(working student|werkstudent\w*|student (assistant|worker|job)|studentermedhjaelp\w*|studentjob|long term trainee)\b'
   - '\b(senior|snr|sr|medior|mid level|mid senior|lead|principal|staff|head|chief|manager|director|vp|architect|expert|kidemli)\b'
   - '\b(ii|iii|iv)\b'
   - '\b(phd|postdoc|post doc|professor|lecturer|docent)\b'
@@ -157,60 +225,49 @@ llm:
 
 sources:
   ats: {enabled: true}
-  linkedin: {enabled: true, pages_per_query: 2, delay_seconds: [2.0, 5.0], max_detail_fetches: 40}
+  linkedin: {enabled: true, pages_per_query: 2, delay_seconds: [2.0, 5.0], max_detail_fetches: 80}
   indeed: {enabled: true, results_per_query: 40}
   glassdoor: {enabled: false, results_per_query: 30}
-  adzuna: {enabled: true, results_per_query: 50}
-  # Keys are per country site: request them at nl., tr. and dk.jooble.org/api/about.
-  # A country without a key is skipped.
-  # Free plan: 100 requests/day per key. Each search = 1 request, × 4 runs a day (NL 19 → 76, TR 20 → 80, DK 18 → 72).
+  # Free plan: 250 requests a day, 2,500 a month, 25 a minute. 9 terms × 4 countries × 2 runs a day = 72 a day.
+  adzuna:
+    enabled: true
+    results_per_query: 50
+    min_hours_between_runs: 11
+    delay_seconds: 2.5
+    terms: ["machine learning", "AI engineer", "data scientist", "data analyst", "business intelligence",
+            "software engineer", "software developer", "python developer", "backend developer"]
+  # Keys are per country site: request each one at <nl|tr|dk|es|it|be|se>.jooble.org/api/about.
+  # A country without a key is skipped. Free plan: 100 requests/day per key. Each search = 1 request,
+  # × 4 runs a day (TR 20 → 80, others 15 → 60).
   jooble:
     enabled: true
     min_hours_between_runs: 3   # extra manual runs can't push a key past 100 requests/day
     results_per_query: 50
-    hosts: {NL: nl.jooble.org, TR: tr.jooble.org, DK: dk.jooble.org}
-    # Jooble matches keywords loosely, so plain role searches return no NL internships.
-    # These phrases were tested on nl.jooble.org (Nov 2026). TR uses the role search terms.
+    hosts: {NL: nl.jooble.org, TR: tr.jooble.org, DK: dk.jooble.org, ES: es.jooble.org, IT: it.jooble.org,
+            BE: be.jooble.org, SE: se.jooble.org}
+    # Jooble matches keywords loosely, so the level is part of each phrase. TR uses the role search terms.
     queries:
-      NL:
-        - AI internship
-        - internship data science
-        - afstudeerstage AI
-        - stage data science
-        - afstudeerstage data
-        - stage software developer
-        - afstudeerstage software
-        - data analyst intern
-        - thesis machine learning
-        - graduate software engineer
-        - graduate AI
-        - traineeship data
-        - traineeship IT
+      NL: &junior_queries
         - junior data scientist
         - junior data analyst
+        - junior data engineer
         - junior software engineer
         - junior software developer
+        - junior python developer
         - junior machine learning
         - junior AI engineer
-      DK:
-        - AI internship
-        - data science internship
-        - data analyst intern
-        - software engineering internship
-        - machine learning internship
-        - praktik data
-        - student assistant data
-        - student assistant software
         - graduate data
         - graduate software engineer
-        - graduate programme IT
-        - junior data scientist
-        - junior data analyst
-        - junior software engineer
-        - junior software developer
-        - junior machine learning
-        - junior AI engineer
-        - data scientist
+        - graduate AI
+        - entry level data analyst
+        - entry level software engineer
+        - traineeship data
+        - traineeship IT
+      DK: *junior_queries
+      ES: *junior_queries
+      IT: *junior_queries
+      BE: *junior_queries
+      SE: *junior_queries
   # Off: Google for Jobs returns nothing for the Netherlands and SerpAPI doesn't support Turkey (tested Nov 2026).
   google_jobs: {enabled: false, max_searches_per_run: 2, reserve: 10}
   kariyer_apify:

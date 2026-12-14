@@ -183,12 +183,22 @@ companies:
 - name: ServiceNow
   countries:
   - NL
+  - ES
+  - IT
+  - BE
+  - SE
+  - DK
   ats: smartrecruiters
   slug: ServiceNow
 - name: Bosch
   countries:
   - NL
   - TR
+  - ES
+  - IT
+  - BE
+  - SE
+  - DK
   ats: smartrecruiters
   slug: BoschGroup
 - name: Prosus
@@ -243,6 +253,11 @@ companies:
 - name: Uber
   countries:
   - NL
+  - ES
+  - IT
+  - BE
+  - SE
+  - DK
   careers_url: https://www.uber.com/global/en/careers/
   ats: smartrecruiters
   slug: uber
@@ -396,6 +411,7 @@ companies:
 - name: Delivery Hero
   countries:
   - TR
+  - ES
   careers_url: https://careers.deliveryhero.com/
   ats: smartrecruiters
   slug: DeliveryHero
@@ -664,6 +680,7 @@ companies:
 - name: Pleo
   countries:
   - DK
+  - ES
   careers_url: https://www.pleo.io/en/careers
   ats: ashby
   slug: pleo
@@ -706,6 +723,7 @@ companies:
 - name: Legora
   countries:
   - DK
+  - SE
   careers_url: https://legora.com/careers
   ats: ashby
   slug: legora
@@ -717,3 +735,191 @@ companies:
   countries:
   - DK
   careers_url: https://www.lego.com/en-us/careers/search
+- name: Typeform
+  countries:
+  - ES
+  ats: greenhouse
+  slug: typeform
+- name: Wallapop
+  countries:
+  - ES
+  ats: greenhouse
+  slug: wallapop
+- name: Jobandtalent
+  countries:
+  - ES
+  ats: lever
+  slug: jobandtalent
+- name: Preply
+  countries:
+  - ES
+  ats: ashby
+  slug: preply
+- name: Holded
+  countries:
+  - ES
+  ats: recruitee
+  slug: holded
+- name: Capchase
+  countries:
+  - ES
+  ats: ashby
+  slug: capchase
+- name: Amenitiz
+  countries:
+  - ES
+  ats: ashby
+  slug: amenitiz
+- name: Sequra
+  countries:
+  - ES
+  ats: recruitee
+  slug: sequra
+- name: New Relic
+  countries:
+  - ES
+  ats: greenhouse
+  slug: newrelic
+- name: Datadog
+  countries:
+  - ES
+  - IT
+  - SE
+  ats: greenhouse
+  slug: datadog
+- name: Satispay
+  countries:
+  - IT
+  - ES
+  ats: ashby
+  slug: satispay
+- name: Prima
+  countries:
+  - IT
+  - ES
+  ats: lever_eu
+  slug: prima
+- name: Musixmatch
+  countries:
+  - IT
+  ats: lever
+  slug: musixmatch
+- name: Docebo
+  countries:
+  - IT
+  ats: ashby
+  slug: docebo
+- name: Serenis
+  countries:
+  - IT
+  ats: ashby
+  slug: serenis
+- name: Qonto
+  countries:
+  - ES
+  - IT
+  ats: ashby
+  slug: qonto
+- name: Collibra
+  countries:
+  - BE
+  ats: greenhouse
+  slug: collibra
+- name: Showpad
+  countries:
+  - BE
+  ats: greenhouse
+  slug: showpad
+- name: Lighthouse
+  countries:
+  - BE
+  - ES
+  ats: greenhouse
+  slug: lighthouse
+- name: Silverfin
+  countries:
+  - BE
+  ats: lever_eu
+  slug: silverfin
+- name: Aikido Security
+  countries:
+  - BE
+  ats: recruitee
+  slug: aikidosecurity
+- name: TechWolf
+  countries:
+  - BE
+  ats: recruitee
+  slug: techwolf
+- name: Keyrock
+  countries:
+  - BE
+  - ES
+  ats: ashby
+  slug: keyrock
+- name: Itsme
+  countries:
+  - BE
+  ats: recruitee
+  slug: itsme
+- name: Ontoforce
+  countries:
+  - BE
+  ats: recruitee
+  slug: ontoforce
+- name: Radix
+  countries:
+  - BE
+  ats: recruitee
+  slug: radix
+- name: Guardsquare
+  countries:
+  - BE
+  ats: greenhouse
+  slug: guardsquare
+- name: In The Pocket
+  countries:
+  - BE
+  - IT
+  ats: greenhouse
+  slug: inthepocket
+- name: Epidemic Sound
+  countries:
+  - SE
+  ats: ashby
+  slug: epidemic-sound
+- name: Truecaller
+  countries:
+  - SE
+  ats: greenhouse
+  slug: truecaller
+- name: Lovable
+  countries:
+  - SE
+  ats: ashby
+  slug: lovable
+- name: Mentimeter
+  countries:
+  - SE
+  ats: greenhouse
+  slug: mentimeter
+- name: Trustly
+  countries:
+  - SE
+  ats: ashby
+  slug: trustly
+- name: Recorded Future
+  countries:
+  - SE
+  ats: greenhouse
+  slug: recordedfuture
+- name: Tandem Health
+  countries:
+  - SE
+  ats: ashby
+  slug: tandem-health
+- name: Yubico
+  countries:
+  - SE
+  ats: greenhouse
+  slug: yubico

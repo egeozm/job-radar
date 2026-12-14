@@ -19,6 +19,7 @@ from job_radar.sources.base import Source
 
 from .conftest import (
     DUTCH_DESC,
+    ENGLISH_DESC,
     NOW,
     TURKISH_DESC,
     TURKISH_DESC_ISTANBUL,
@@ -44,18 +45,18 @@ class FakeSource(Source):
 def sample_jobs():
     li_url = "https://www.linkedin.com/jobs/view/900000001/"
     return [
-        make_job(source_id="a:1", title="Machine Learning Intern", company="Acme"),  # top
+        make_job(source_id="a:1", title="Junior ML Engineer", company="Acme"),  # top
         make_job(
             source="linkedin",
             source_id="900000001",
-            title="Machine Learning Intern",
+            title="Junior ML Engineer",
             company="Acme B.V.",
             url=li_url,
             apply_links=[ApplyLink(url=li_url, kind=LinkKind.LINKEDIN)],
         ),  # dup
         make_job(
             source_id="a:2",
-            title="Data Science Intern",
+            title="Data Scientist",
             company="Beta",
             location="Utrecht",
             description=DUTCH_DESC,
@@ -77,7 +78,7 @@ def sample_jobs():
             description=TURKISH_DESC,
         ),  # digest
         make_job(
-            source_id="a:6", title="Data Analyst Intern", company="Zeta", location="Rotterdam"
+            source_id="a:6", title="Data Analyst", company="Zeta", location="Rotterdam"
         ),  # gated
         make_job(
             source_id="a:7", title="Junior Data Analyst", company="Eta"
@@ -94,7 +95,7 @@ def sample_jobs():
 
 async def fake_assess(self, cand, now):
     title = cand.job.title
-    if title.startswith("Machine Learning Intern"):
+    if title.startswith("Junior ML Engineer"):
         return make_assessment()
     if title.startswith("Yazılım"):
         return make_assessment(
@@ -170,12 +171,12 @@ async def test_dry_run_end_to_end(patched, settings, profile, db, tmp_path):
         4,
     )
     st = _statuses(db)
-    assert st["Machine Learning Intern@Acme"] == "top"
-    assert st["Machine Learning Intern@Acme B.V."] == "duplicate"
+    assert st["Junior ML Engineer@Acme"] == "top"
+    assert st["Junior ML Engineer@Acme B.V."] == "duplicate"
     assert st["Yazılım Mühendisi@Epsilon"] == "digest"
-    assert st["Data Analyst Intern@Zeta"] == st["Junior Data Analyst@Eta"] == "gated"
+    assert st["Data Analyst@Zeta"] == st["Junior Data Analyst@Eta"] == "gated"
     assert (
-        st["Data Science Intern@Beta"]
+        st["Data Scientist@Beta"]
         == st["Senior Data Scientist@Gamma"]
         == st["Data Science Intern@Delta"]
         == st["Junior Software Engineer@Theta"]
@@ -184,7 +185,7 @@ async def test_dry_run_end_to_end(patched, settings, profile, db, tmp_path):
     text = out.getvalue()
     assert "⚡ Quick apply → https://job-boards.greenhouse.io/acme/jobs/1" in text
     assert "Dear Hiring Team at Acme" in text
-    assert list(tmp_path.glob("out/*/CoverLetter_Acme_MachineLearningIntern.pdf"))
+    assert list(tmp_path.glob("out/*/CoverLetter_Acme_JuniorMlEngineer.pdf"))
 
 
 @respx.mock
@@ -223,9 +224,7 @@ async def test_results_grouped_by_country_without_letters(
 ):
     settings.letters_enabled = False
     jobs = [
-        make_job(
-            source_id="b:1", title="Machine Learning Intern", company="Danco", location="Aarhus"
-        ),
+        make_job(source_id="b:1", title="Junior ML Engineer", company="Danco", location="Aarhus"),
         *sample_jobs(),
     ]
     monkeypatch.setattr(pipeline, "build_sources", lambda: [FakeSource(jobs)])
@@ -245,3 +244,49 @@ async def test_results_grouped_by_country_without_letters(
     assert texts[3] == "🇩🇰 <b>DENMARK</b> · 1 top match" and "Danco" in texts[4]
     assert "🇩🇰 Denmark: 1 top · 0 good" in texts[5] and "letters" not in texts[5]
     assert "✍️" not in json.dumps(bodies, ensure_ascii=False)  # no letter buttons or hints
+
+
+async def test_linkedin_job_without_text_waits_then_gets_judged(
+    patched, settings, profile, db, tmp_path, monkeypatch
+):
+    def linkedin_job(i):
+        return make_job(
+            source="linkedin",
+            source_id=str(i),
+            company=f"Co{i}",
+            title="Junior ML Engineer",
+            description="",
+        )
+
+    class LinkedIn(FakeSource):
+        detail_sources = frozenset({"linkedin"})
+        texts: dict = {}
+
+        async def fetch_details(self, ctx, jobs):
+            for job in jobs:
+                job.description = self.texts.get(job.source_id, "")
+
+    async def hunt(jobs):
+        monkeypatch.setattr(pipeline, "build_sources", lambda: [LinkedIn(jobs)])
+        return await pipeline.run(
+            tmp_path,
+            settings,
+            profile,
+            Secrets(anthropic_api_key="test"),
+            [],
+            db,
+            dry_run=True,
+            letters=False,
+            console=Console(file=io.StringIO()),
+        )
+
+    monkeypatch.setattr("job_radar.db.utcnow", lambda: NOW)
+    first = await hunt([linkedin_job(1), linkedin_job(2), linkedin_job(3)])
+    assert (first.waiting, first.scored) == (3, 0)
+    LinkedIn.texts = {"1": ENGLISH_DESC, "2": DUTCH_DESC}
+    second = await hunt([linkedin_job(1)])  # still listed: must not be handled twice
+    assert (second.new, second.waiting, second.top) == (0, 1, 1)
+    assert second.drop_reasons and _statuses(db)["Junior ML Engineer@Co2"] == "filtered"
+    await hunt([])
+    await hunt([])
+    assert _statuses(db)["Junior ML Engineer@Co3"] == "filtered"  # gave up after 4 runs

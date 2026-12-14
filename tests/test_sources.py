@@ -270,6 +270,10 @@ def _ctx(settings, http, **secrets):
 
 @respx.mock
 async def test_api_sources(settings):
+    settings.sources["adzuna"].model_extra["delay_seconds"] = 0
+    respx.get(url__regex=r"https://api\.adzuna\.com/v1/api/jobs/(es|it|be)/.*").respond(
+        json={"results": []}
+    )
     respx.get(url__startswith="https://api.adzuna.com/v1/api/jobs/nl/search/1").respond(
         json={
             "results": [
@@ -375,29 +379,34 @@ async def test_quota_sources_can_run_less_often(settings, db):
 
 
 @respx.mock
-async def test_linkedin_search_params_and_turns(settings, monkeypatch):
-    """Countries take turns, and NL/DK search both entry-level jobs and internships."""
-    from job_radar.config import LinkedInSearch
+async def test_linkedin_turns_and_windows(settings, db, monkeypatch):
+    """Countries take turns; a rate-limited run continues next time, looking back far enough."""
     from job_radar.sources import linkedin
 
     async def no_sleep(_):
         return None
 
-    settings.countries[Country.NL].linkedin_searches.append(
-        LinkedInSearch(location="Netherlands", experience_levels=[3], require="graduate OR trainee")
-    )
     monkeypatch.setattr(linkedin.asyncio, "sleep", no_sleep)
-    route = respx.get(url__startswith=linkedin.SEARCH_URL).respond(text="")
+    route = respx.get(url__startswith=linkedin.SEARCH_URL)
+    route.side_effect = [httpx.Response(200, text="")] * 3 + [httpx.Response(429)] * 4
     async with httpx.AsyncClient() as http:
-        await linkedin.LinkedInSource().fetch(_ctx(settings, http))
-    calls = [dict(c.request.url.params) for c in route.calls]
-    assert len({p["location"] for p in calls[:3]}) == 3  # one search per country before any repeats
-    for place in ("Netherlands", "Denmark"):
-        assert {"1", "2"} <= {p["f_E"] for p in calls if p["location"] == place}
-    required = [p for p in calls if p["f_E"] == "3"]
-    assert required and all(
-        p["keywords"].startswith("(graduate OR trainee) AND (") for p in required
-    )
+        ctx = _ctx(settings, http)
+        ctx.db = db
+        await linkedin.LinkedInSource().fetch(ctx)
+        first = [dict(c.request.url.params) for c in route.calls]
+        assert len({p["location"] for p in first[:4]}) == 4  # a different country each time
+        assert all(p["f_E"] == "2" for p in first)  # entry level only, no internships
+        assert first[0]["f_TPR"] == f"r{settings.first_run_lookback_hours * 3600}"
+
+        route.side_effect = None
+        route.respond(text="")
+        await linkedin.LinkedInSource().fetch(ctx)
+    second = [dict(c.request.url.params) for c in route.calls][len(first) :]
+    assert len(second) == 24  # 6 countries × 3 role groups + Turkey 2 × 3
+    assert second[0]["location"] == first[-1]["location"]  # starts where the last run was stopped
+    assert second[0]["f_TPR"] == f"r{settings.first_run_lookback_hours * 3600}"
+    done = [p for p in second if p["keywords"] == first[0]["keywords"]]
+    assert any(p["f_TPR"] == f"r{14 * 3600}" for p in done)
 
 
 @respx.mock
