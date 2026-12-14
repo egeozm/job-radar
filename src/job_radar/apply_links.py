@@ -41,6 +41,7 @@ AGGREGATOR_DOMAINS = (
     "adzuna.",
     "jooble.",
     "kariyer.net",
+    "arbetsformedlingen.se",
     "yenibiris.com",
     "secretcv.com",
     "eleman.net",

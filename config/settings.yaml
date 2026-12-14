@@ -276,6 +276,11 @@ sources:
     max_results_per_query: 12
     min_hours_between_runs: 11   # twice a day: ~2,900 results/month ≈ $4, within Apify's free $5
     queries: ["junior yazılım izmir", "yazılım uzaktan", "veri bilimi", "yapay zeka"]
+  # Sweden's public job board (Arbetsförmedlingen). Official open API, free, no key.
+  platsbanken:
+    enabled: true
+    occupation_fields: [apaJ_2ja_LuF]   # every "Data/IT" job; the title filters pick the right ones
+    queries: ["data analyst", "data scientist", "machine learning", "AI engineer"]   # also outside Data/IT
 
 notify:
   summary: always        # always | on_change (only when something was sent, or a problem/alert)

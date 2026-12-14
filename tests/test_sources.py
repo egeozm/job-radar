@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 import httpx
+import pytest
 import respx
 
 from job_radar.config import Company, Secrets, WorkdayBoard
@@ -432,3 +433,54 @@ async def test_workday_stops_at_bot_check(settings):
         assert await source.fetch(ctx) == []
     assert route.call_count == 1  # no retries, and the second board isn't tried
     assert source.warnings == ["Workday blocks automated visits, skipped: one, two"]
+
+
+@respx.mock
+async def test_platsbanken(settings, db):
+    from job_radar.sources.platsbanken import SEARCH_URL, PlatsbankenSource
+
+    def ad(i, **kw):
+        return {
+            "id": i,
+            "webpage_url": f"https://arbetsformedlingen.se/platsbanken/annonser/{i}",
+            "headline": "Junior Data Analyst",
+            "description": {"text": "Work with Python and SQL."},
+            "employer": {"name": "Acme AB"},
+            "application_details": {"url": None},
+            "experience_required": False,
+            "must_have": {"languages": [{"label": "Engelska"}]},
+            "workplace_address": {
+                "municipality": "Malmö",
+                "region": "Skåne län",
+                "country": "Sverige",
+            },
+            "publication_date": "2026-11-13T10:00:00",
+        } | kw
+
+    ads = [
+        ad(1, application_details={"url": "https://acme.teamtailor.com/jobs/1"}),
+        ad(2),
+        ad(3, workplace_address={"municipality": None, "region": None, "country": "Norge"}),
+        ad(4, removed=True),
+    ]
+    route = respx.get(url__startswith=SEARCH_URL).respond(json={"hits": ads})
+    async with httpx.AsyncClient() as http:
+        ctx = _ctx(settings, http)
+        ctx.db = db
+        jobs = {j.source_id: j for j in await PlatsbankenSource().fetch(ctx)}
+        assert route.calls[0].request.url.params["published-after"] == str(14 * 24 * 60)
+        db.meta_set("last_fetch:platsbanken", (NOW - timedelta(hours=24)).isoformat())
+        await PlatsbankenSource().fetch(ctx)
+        assert route.calls[-1].request.url.params["published-after"] == str(26 * 60)
+
+        assert set(jobs) == {"1", "2", "3"}
+        assert jobs["1"].country == Country.SE and jobs["1"].location.startswith("Malmö")
+        assert jobs["1"].apply_links[0].kind == LinkKind.ATS_FORM
+        assert jobs["2"].apply_links[0].label == "Platsbanken"
+        assert jobs["1"].posted_at.utcoffset() == timedelta(hours=1)  # Swedish winter time
+        assert jobs["1"].extra["criteria"]["Work experience required"] == "no"
+        assert jobs["3"].country is None  # abroad: the location filter decides
+
+        route.respond(503)
+        with pytest.raises(RuntimeError):
+            await PlatsbankenSource().fetch(ctx)

@@ -39,7 +39,8 @@ collect ─► dedupe ─► free filters ─► full text ─► pre-rank ─�
   - LinkedIn: guest search with LinkedIn's "Entry level" filter. Countries take turns, and a run cut short by rate limits is continued by the next one.
   - Indeed and Glassdoor, through JobSpy.
   - About 90 company career boards (`config/companies.yaml`). Workday boards (Philips, ING, Shell, …) often answer with a bot check; the tool then stops and reports it.
-  - Optional, each needs a key: Adzuna (NL, ES, IT, BE; twice a day to stay within its free quota), Jooble (one key per country), Kariyer.net via Apify. (Google Jobs via SerpAPI is built in but off: it has no NL or Turkey results.)
+  - Platsbanken, Sweden's public job board, through its official open API (no key).
+  - Optional, each needs a key: Adzuna (NL, ES, IT, BE; twice a day to stay within its free quota), Jooble (one key per country), Kariyer.net via Apify (TR). (Google Jobs via SerpAPI is built in but off: it has no NL or Turkey results.)
 - **Free filters:**
   - The country is resolved from cities and aliases.
   - The title must match a role family, with excludes such as senior, medior, lead, manager, and internships in every country.

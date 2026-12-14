@@ -7,6 +7,7 @@ from .ats import ATSSource
 from .base import Source, SourceContext, SourceResult, run_source
 from .jobspy_src import JobSpySource
 from .linkedin import LinkedInSource
+from .platsbanken import PlatsbankenSource
 
 # Per-source time budget in seconds (a source that runs over is stopped; the run continues).
 TIMEOUTS = {
@@ -18,6 +19,7 @@ TIMEOUTS = {
     "jooble": 300,
     "google_jobs": 120,
     "kariyer_apify": 420,
+    "platsbanken": 120,
 }
 
 
@@ -31,6 +33,7 @@ def build_sources() -> list[Source]:
         JoobleSource(),
         GoogleJobsSource(),
         KariyerApifySource(),
+        PlatsbankenSource(),
     ]
 
 

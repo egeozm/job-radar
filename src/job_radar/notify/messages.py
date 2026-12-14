@@ -20,6 +20,7 @@ SOURCE_LABELS = {
     "jooble": "Jooble",
     "google_jobs": "Google Jobs",
     "kariyer": "Kariyer.net",
+    "platsbanken": "Platsbanken",
     "greenhouse": "career page",
     "lever": "career page",
     "ashby": "career page",
